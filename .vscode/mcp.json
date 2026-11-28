@@ -1,0 +1,10 @@
+{
+	"servers": {
+		"my-mcp-server-7b514495": {
+			"type": "stdio",
+			"command": "Enter",
+			"args": []
+		}
+	},
+	"inputs": []
+}

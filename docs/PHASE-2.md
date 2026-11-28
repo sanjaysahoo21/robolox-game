@@ -1,0 +1,69 @@
+# PHASE 2 — Farm plots and crops (hand tools)
+
+**Goal:** On the Countryside Island each player gets a private farm slot and can run the full manual loop: till → plant → water → grow (offline-safe) → harvest → inventory.
+**Specs to read:** `docs/systems/farming.md`, `docs/02-ECONOMY.md` (crops), `docs/04-DATA-MODEL.md`, `docs/06-WORLD-CONTRACT-AND-ASSETS.md`.
+**Out of scope:** tractor, selling (Phase 3), fishing, mining, castle, shop, monetization.
+
+## Human prerequisites (must be ready before AI tasks)
+- Countryside Island blocked out; `FarmPlotSlot` models (one per max player, `SlotId`), each with `FarmPlot` tiles (`PlotIndex` 1–24) and a `Borewell`.
+- `SeedShop` part. Crop stage models or accept placeholder parts.
+- Tags and attributes exactly as in `06`.
+
+## Tasks
+
+### P2-01 — Config and tags
+- Create `Config/Crops.luau`, `Config/Levels.luau` (XP per level, unlocks), `Config/Water.luau` (tank capacity 20, refill 1 unit/60 s). Extend `Tags.luau` with all farm tags.
+- Values from `02-ECONOMY.md` only.
+- **Accept:** type-checks; no numbers hardcoded elsewhere.
+
+### P2-02 — InventoryService and LevelService
+- `InventoryService`: `Add(player, category, id, amount)`, `Remove`, `Has`, `GetFreeSpace`; capacity per category from profile; reject invalid amounts; fire `InventoryChanged` signal.
+- `LevelService`: `AddXP(player, amount, reason)`, level-up detection, set Player attributes `Level`, `XP`.
+- Extend profile template and add migration `v2` if needed (see data model).
+- **Accept:** overfilling rejected, no negatives, level-ups correct.
+
+### P2-03 — PlotService (slot assignment)
+- On data loaded, assign a free `FarmPlotSlot` to the player; store `SlotId` in memory (not saved); free on leave; set ownership attribute on the slot.
+- Teleport/spawn the player near their slot on first join.
+- **Accept:** two players get different slots; slot reused after leave; none left unassigned when slots run out (kick with message or queue).
+
+### P2-04 — FarmService state machine
+- Remotes: `RequestTill(plotIndex)`, `RequestPlant(plotIndex, cropId)`, `RequestWater(plotIndex)`, `RequestHarvest(plotIndex)`.
+- States per `systems/farming.md` section 2. Server validates: loaded, owns slot, range, state, resources, rate limit.
+- Saved sparse in `Farm.Plots` with `PlantedAt`, `WateredAt`, `ReadyAt`.
+- Harvest: yield 1–3 weighted, add via InventoryService, grant XP, reset the plot.
+- **Accept:** cannot skip states, act on other slots, or from far away; seeds deducted once.
+
+### P2-05 — Borewell and water tank
+- `RequestPump()` near `Borewell`; tank units stored with `UpdatedAt`; lazy refill calculation on read.
+- Watering costs 1 unit; reject when empty.
+- **Accept:** tank refills while offline; capacity enforced.
+
+### P2-06 — Pure growth functions + checks
+- `Farm/Growth.luau` (shared): `GetStage(plotData, now, cropConfig)` returns state and progress. No side effects.
+- Verify with MCP `execute_luau` for: before watered, mid-growth, ready, far-future time, future-timestamp corruption (repair/log).
+- **Accept:** results match expectations; crop with past `ReadyAt` is Ready on join.
+
+### P2-07 — FarmController (client)
+- Proximity prompts or tap UI: till, plant (seed picker listing unlocked crops), water, harvest, pump.
+- Plot visuals from `GetStage` (update every few seconds and on proximity); soil visual change on tilled.
+- Mouse and touch; clear error toasts from server `{ok=false, reason}`.
+- **Accept:** full loop playable; no client-side authority.
+
+### P2-08 — Seed shop and tutorial hooks
+- Buy seeds with Coins at `SeedShop` (server-validated, unlock level respected).
+- Emit tutorial events (`Till`, `Plant`, `Water`, `Harvest`) for Phase 8.
+- **Accept:** purchases deduct once; locked seeds refused.
+
+## Tests (human)
+| # | Test | Expected |
+|---|---|---|
+| T1 | Till → plant radish → water → wait 2 min → harvest | Crops in inventory, XP and level up |
+| T2 | Plant, leave, rejoin after the timer | Plot Ready on join |
+| T3 | Two players | Separate slots, no interaction |
+| T4 | Out-of-range actions (use `/` test tools) | Rejected |
+| T5 | Empty tank watering | Rejected with message |
+| T6 | Full inventory harvest | Rejected clearly |
+| T7 | Phone emulator | Usable controls |
+
+**Done when:** P2-01..08 ticked, T1–T7 pass, tag `phase-2-complete`.
