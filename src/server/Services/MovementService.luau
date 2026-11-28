@@ -2,6 +2,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Movement = require(Shared:WaitForChild("Config"):WaitForChild("Movement"))
@@ -64,18 +65,18 @@ local function removeBicycle(player: Player)
 	end
 end
 
-local function createBicycle(player: Player)
+local function createBicycle(player: Player): boolean
 	removeBicycle(player)
 
 	local character = player.Character
 	local rootPart = character and character:FindFirstChild("HumanoidRootPart")
 	if character == nil or rootPart == nil or not rootPart:IsA("BasePart") then
-		return
+		return false
 	end
 
 	local model = Instance.new("Model")
-	model.Name = "PlayerBicycle"
-	model.Parent = character
+	model.Name = "Bicycle_" .. tostring(player.UserId)
+	model.Parent = Workspace
 
 	local root = Instance.new("Part")
 	root.Name = "BikeRoot"
@@ -110,6 +111,7 @@ local function createBicycle(player: Player)
 	attachment.Part1 = rootPart
 	attachment.Parent = root
 	bicycleModels[player] = model
+	return true
 end
 
 local function applyMovement(player: Player)
@@ -164,8 +166,10 @@ local function setBicycle(player: Player, riding: boolean)
 		if data == nil or data.Tools.Bicycle < 1 then
 			return
 		end
+		if not createBicycle(player) then
+			return
+		end
 		modes[player] = "Bicycle"
-		createBicycle(player)
 	else
 		if modes[player] == "Bicycle" then
 			modes[player] = "Walk"

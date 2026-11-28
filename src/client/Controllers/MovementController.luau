@@ -11,6 +11,9 @@ local sprintRemote = SharedNet.GetRemoteEvent("RequestSprint")
 local MovementController = {}
 local sprintButton: TextButton? = nil
 local sprinting = false
+local forwardHeld = false
+local shiftHeld = false
+local touchSprintHeld = false
 local activeTouch: InputObject? = nil
 
 local function findPanel(playerGui: Instance, screenName: string, panelName: string): GuiObject?
@@ -45,6 +48,11 @@ local function setSprinting(enabled: boolean)
 			then Color3.fromRGB(183, 91, 70)
 			else Color3.fromRGB(65, 106, 79)
 	end
+end
+
+local function updateSprintInput()
+	local keyboardSprint = forwardHeld and shiftHeld and UserInputService:GetFocusedTextBox() == nil
+	setSprinting(keyboardSprint or touchSprintHeld)
 end
 
 function MovementController.Init()
@@ -88,31 +96,46 @@ function MovementController.Init()
 			or input.UserInputType == Enum.UserInputType.MouseButton1
 		then
 			activeTouch = input
-			setSprinting(true)
+			touchSprintHeld = true
+			updateSprintInput()
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input)
-		if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
-			setSprinting(false)
-		elseif activeTouch == input then
-			activeTouch = nil
-			setSprinting(false)
+		if input.KeyCode == Enum.KeyCode.W then
+			forwardHeld = false
+		elseif input.KeyCode == Enum.KeyCode.LeftShift then
+			shiftHeld = false
 		end
+		if activeTouch == input then
+			activeTouch = nil
+			touchSprintHeld = false
+		end
+		updateSprintInput()
 	end)
 	UserInputService.InputBegan:Connect(function(input)
-		if UserInputService:GetFocusedTextBox() == nil
-			and (input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift)
-		then
-			setSprinting(true)
+		if UserInputService:GetFocusedTextBox() ~= nil then
+			return
 		end
+		if input.KeyCode == Enum.KeyCode.W then
+			forwardHeld = true
+		elseif input.KeyCode == Enum.KeyCode.LeftShift then
+			shiftHeld = true
+		end
+		updateSprintInput()
 	end)
 	UserInputService.WindowFocusReleased:Connect(function()
 		activeTouch = nil
+		forwardHeld = false
+		shiftHeld = false
+		touchSprintHeld = false
 		setSprinting(false)
 	end)
 
 	player.CharacterAdded:Connect(function()
 		activeTouch = nil
+		forwardHeld = false
+		shiftHeld = false
+		touchSprintHeld = false
 		setSprinting(false)
 	end)
 end
