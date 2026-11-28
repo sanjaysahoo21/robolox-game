@@ -11,7 +11,7 @@ type LoadedController = {
 	InitSucceeded: boolean,
 }
 
-local controllersFolder = script.Parent:WaitForChild("Controllers")
+local controllersFolder = script:WaitForChild("Controllers")
 local controllerScripts: { ModuleScript } = {}
 
 for _, child in ipairs(controllersFolder:GetChildren()) do

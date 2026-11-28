@@ -6,6 +6,15 @@ local RunService = game:GetService("RunService")
 local REMOTES_FOLDER_NAME = "Remotes"
 local REMOTE_CLASSES: { [string]: "RemoteEvent" | "RemoteFunction" } = {
 	Ping = "RemoteEvent",
+	FarmSync = "RemoteEvent",
+	FarmResponse = "RemoteEvent",
+	RequestFarmSync = "RemoteEvent",
+	RequestTill = "RemoteEvent",
+	RequestPlant = "RemoteEvent",
+	RequestWater = "RemoteEvent",
+	RequestHarvest = "RemoteEvent",
+	RequestPump = "RemoteEvent",
+	RequestBuySeeds = "RemoteEvent",
 }
 
 local function getRemotesFolder(): Folder

@@ -23,6 +23,10 @@ All numbers here are **starter values** for `src/shared/Config/`. Humans tune th
 | First castle stage restored (free player) | 5–7 days |
 | Paying player vs free player | Same final castle possible; paying player is faster and has more cosmetics |
 
+### Phase 2 starter XP
+
+One harvest awards 100 XP, and the next-level threshold is `100 * currentLevel`. These configurable prototype values are approved for the first farm-loop test and should be tuned after playtests.
+
 ## 3. Crops (`Config/Crops.luau`)
 
 | Crop | Unlock level | Seed cost | Grow time | Sell price | Notes |

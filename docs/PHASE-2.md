@@ -1,7 +1,7 @@
 # PHASE 2 — Farm plots and crops (hand tools)
 
 **Goal:** On the Countryside Island each player gets a private farm slot and can run the full manual loop: till → plant → water → grow (offline-safe) → harvest → inventory.
-**Specs to read:** `docs/systems/farming.md`, `docs/02-ECONOMY.md` (crops), `docs/04-DATA-MODEL.md`, `docs/06-WORLD-CONTRACT-AND-ASSETS.md`.
+**Specs to read:** `docs/farming.md`, `docs/02-ECONOMY.md` (crops), `docs/04-DATA-MODEL.md`, `docs/06-WORLD-CONTRACT-AND-ASSETS.md`.
 **Out of scope:** tractor, selling (Phase 3), fishing, mining, castle, shop, monetization.
 
 ## Human prerequisites (must be ready before AI tasks)
@@ -29,7 +29,7 @@
 
 ### P2-04 — FarmService state machine
 - Remotes: `RequestTill(plotIndex)`, `RequestPlant(plotIndex, cropId)`, `RequestWater(plotIndex)`, `RequestHarvest(plotIndex)`.
-- States per `systems/farming.md` section 2. Server validates: loaded, owns slot, range, state, resources, rate limit.
+- States per `farming.md` section 2. Server validates: loaded, owns slot, range, state, resources, rate limit.
 - Saved sparse in `Farm.Plots` with `PlantedAt`, `WateredAt`, `ReadyAt`.
 - Harvest: yield 1–3 weighted, add via InventoryService, grant XP, reset the plot.
 - **Accept:** cannot skip states, act on other slots, or from far away; seeds deducted once.
@@ -67,3 +67,5 @@
 | T7 | Phone emulator | Usable controls |
 
 **Done when:** P2-01..08 ticked, T1–T7 pass, tag `phase-2-complete`.
+
+Implementation decisions: purchased seeds use a separate uncapped seed pouch (developer selected); crop capacity applies only to harvested produce. The Phase 2 starter progression is 100 XP per harvest and `100 × currentLevel` XP per next level, approved for this prototype and subject to playtest tuning.

@@ -11,7 +11,7 @@ type LoadedService = {
 	InitSucceeded: boolean,
 }
 
-local servicesFolder = script.Parent:WaitForChild("Services")
+local servicesFolder = script:WaitForChild("Services")
 local serviceScripts: { ModuleScript } = {}
 
 for _, child in ipairs(servicesFolder:GetChildren()) do

@@ -10,17 +10,18 @@
 | Likes | Inside `Town_<UserId>` or small separate key | Daily like counters |
 | Purchases | Inside profile `Purchases` | Receipt IDs for idempotency |
 
-## 2. Profile v1 (`Player_<UserId>`)
+## 2. Profile v2 (`Player_<UserId>`)
 
 ```lua
 {
-  Version = 1,
+  Version = 2,
   CreatedAt = 0, LastLogin = 0,
 
   Coins = 100, Diamonds = 0,
   XP = 0, Level = 1,
 
   Inventory = {
+    Seeds = {},        -- separate seed pouch; does not use crop capacity
     Crops = {},        -- [cropId] = count
     Fish = {},         -- [fishId] = count
     Ore = {},          -- [oreId] = count
@@ -57,6 +58,8 @@
 ```
 
 Sparse tables only store non-empty entries (an empty plot is simply missing).
+
+The v1-to-v2 migration adds XP, inventory, tool, farm, and later-phase template fields while preserving existing currency and timestamps.
 
 ## 2b. Castle layout (`Town_<UserId>`)
 

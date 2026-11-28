@@ -1,6 +1,31 @@
 --!strict
 
 local Economy = require(script.Parent.Config.Economy)
+local FarmConfig = require(script.Parent.Config.Farm)
+local InventoryConfig = require(script.Parent.Config.Inventory)
+
+export type ItemCounts = { [string]: number }
+
+export type InventoryData = {
+	Crops: ItemCounts,
+	Seeds: ItemCounts,
+	Fish: ItemCounts,
+	Ore: ItemCounts,
+	Materials: ItemCounts,
+	Capacity: {
+		Crops: number,
+		Fish: number,
+		Ore: number,
+	},
+}
+
+export type FarmPlotData = {
+	State: "Tilled" | "Planted" | "Growing",
+	CropId: string?,
+	PlantedAt: number?,
+	WateredAt: number?,
+	ReadyAt: number?,
+}
 
 export type PlayerData = {
 	Version: number,
@@ -8,14 +33,133 @@ export type PlayerData = {
 	Diamonds: number,
 	CreatedAt: number,
 	LastLogin: number,
+	XP: number,
+	Level: number,
+	Inventory: InventoryData,
+	Tools: {
+		Pickaxe: number,
+		Rod: number,
+		Tractor: number,
+		Implements: { [string]: number },
+	},
+	Farm: {
+		PlotsOwned: number,
+		Plots: { [string]: FarmPlotData },
+		WaterTank: {
+			Units: number,
+			UpdatedAt: number,
+		},
+	},
+	Fishing: {
+		Collection: { [string]: number | boolean },
+		Bait: ItemCounts,
+	},
+	Mining: {
+		DailyDiamondsFound: number,
+		DailyResetAt: number,
+	},
+	Island: {
+		Slot: number?,
+		CastleStyle: string,
+		CastleStage: number,
+		LayoutVersion: number,
+	},
+	Retention: {
+		DailyStreak: number,
+		LastDailyClaim: number,
+		Quests: { [string]: number },
+		TutorialStep: number,
+	},
+	Season: {
+		Id: number,
+		League: string,
+		Score: number,
+	},
+	Purchases: {
+		Passes: { [string]: boolean },
+		Receipts: { [string]: boolean },
+	},
+	Settings: {
+		Music: boolean,
+		Sfx: boolean,
+	},
+	Stats: {
+		CropsHarvested: number,
+		FishCaught: number,
+		BlocksMined: number,
+		PiecesPlaced: number,
+	},
 }
 
 local DataTemplate: PlayerData = {
-	Version = 1,
+	Version = 2,
 	Coins = Economy.StartingCoins,
 	Diamonds = Economy.StartingDiamonds,
 	CreatedAt = 0,
 	LastLogin = 0,
+	XP = 0,
+	Level = 1,
+	Inventory = {
+		Crops = {},
+		Seeds = {},
+		Fish = {},
+		Ore = {},
+		Materials = {},
+		Capacity = InventoryConfig.Capacity,
+	},
+	Tools = {
+		Pickaxe = 1,
+		Rod = 1,
+		Tractor = 0,
+		Implements = {},
+	},
+	Farm = {
+		PlotsOwned = FarmConfig.StartingPlots,
+		Plots = {},
+		WaterTank = {
+			Units = 0,
+			UpdatedAt = 0,
+		},
+	},
+	Fishing = {
+		Collection = {},
+		Bait = {},
+	},
+	Mining = {
+		DailyDiamondsFound = 0,
+		DailyResetAt = 0,
+	},
+	Island = {
+		Slot = nil,
+		CastleStyle = "Stone",
+		CastleStage = 0,
+		LayoutVersion = 0,
+	},
+	Retention = {
+		DailyStreak = 0,
+		LastDailyClaim = 0,
+		Quests = {},
+		TutorialStep = 0,
+	},
+	Season = {
+		Id = 0,
+		League = "Bronze",
+		Score = 0,
+	},
+	Purchases = {
+		Passes = {},
+		Receipts = {},
+	},
+	Settings = {
+		Music = true,
+		Sfx = true,
+	},
+	Stats = {
+		CropsHarvested = 0,
+		FishCaught = 0,
+		BlocksMined = 0,
+		PiecesPlaced = 0,
+	},
 }
 
 return table.freeze({
