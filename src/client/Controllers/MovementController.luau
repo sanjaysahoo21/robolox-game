@@ -33,7 +33,9 @@ local function updateSprintButtonVisibility()
 	end
 	local farmPanel = findPanel(playerGui, "KingdomFarmGui", "FarmPanel")
 	local inventoryPanel = findPanel(playerGui, "KingdomInventoryGui", "InventoryPanel")
-	local menuOpen = (farmPanel ~= nil and farmPanel.Visible) or (inventoryPanel ~= nil and inventoryPanel.Visible)
+	local menuOpen = (farmPanel ~= nil and farmPanel.Visible)
+		or (inventoryPanel ~= nil and inventoryPanel.Visible)
+		or player:GetAttribute("RidingBicycle") == true
 	sprintButton.Visible = UserInputService.TouchEnabled and not menuOpen
 end
 
@@ -52,7 +54,8 @@ end
 
 local function updateSprintInput()
 	local keyboardSprint = forwardHeld and shiftHeld and UserInputService:GetFocusedTextBox() == nil
-	setSprinting(keyboardSprint or touchSprintHeld)
+	local ridingBicycle = player:GetAttribute("RidingBicycle") == true
+	setSprinting(not ridingBicycle and (keyboardSprint or touchSprintHeld))
 end
 
 function MovementController.Init()
@@ -80,6 +83,10 @@ function MovementController.Init()
 	corner.Parent = button
 	sprintButton = button
 	updateSprintButtonVisibility()
+	player:GetAttributeChangedSignal("RidingBicycle"):Connect(function()
+		updateSprintButtonVisibility()
+		updateSprintInput()
+	end)
 
 	for _, path in {
 		{ Screen = "KingdomFarmGui", Panel = "FarmPanel" },
