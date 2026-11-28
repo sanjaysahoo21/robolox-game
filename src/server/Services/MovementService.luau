@@ -11,6 +11,7 @@ local Net = require(script.Parent.Parent:WaitForChild("Net"))
 
 type MovementMode = "Walk" | "Sprint" | "Bicycle"
 
+local BICYCLE_SCALE = 1.6
 local MovementService = {}
 local modes: { [Player]: MovementMode } = {}
 local bicycleModels: { [Player]: Model } = {}
@@ -27,8 +28,8 @@ local function makeBikePart(
 )
 	local part = Instance.new("Part")
 	part.Name = name
-	part.Size = size
-	part.CFrame = root.CFrame * localCFrame
+	part.Size = size * BICYCLE_SCALE
+	part.CFrame = root.CFrame * CFrame.new(localCFrame.Position * BICYCLE_SCALE) * localCFrame.Rotation
 	part.Color = color
 	part.Material = Enum.Material.SmoothPlastic
 	part.Shape = shape or Enum.PartType.Block
@@ -81,7 +82,7 @@ local function createBicycle(player: Player): boolean
 	local root = Instance.new("Part")
 	root.Name = "BikeRoot"
 	root.Size = Vector3.new(0.1, 0.1, 0.1)
-	root.CFrame = rootPart.CFrame * CFrame.new(1.15, -2.35, -0.55)
+	root.CFrame = rootPart.CFrame * CFrame.new(0, -2.35, -0.55)
 	root.Transparency = 1
 	root.Anchored = false
 	root.Massless = true
