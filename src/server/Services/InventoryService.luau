@@ -1,6 +1,11 @@
 --!strict
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DataService = require(script.Parent:WaitForChild("DataService"))
+local SharedNet = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Net"))
+local Net = require(script.Parent.Parent:WaitForChild("Net"))
+
+local inventorySyncRemote = SharedNet.GetRemoteEvent("InventorySync")
 
 type Category = "Crops" | "Seeds" | "Fish" | "Ore" | "Materials"
 type Inventory = {
@@ -24,6 +29,36 @@ local InventoryService = {
 }
 
 function InventoryService.Init()
+	local function syncPlayer(player: Player)
+		local data = DataService:GetData(player)
+		if data == nil then
+			return
+		end
+
+		inventorySyncRemote:FireClient(player, {
+			Crops = table.clone(data.Inventory.Crops),
+			Seeds = table.clone(data.Inventory.Seeds),
+			Fish = table.clone(data.Inventory.Fish),
+			Ore = table.clone(data.Inventory.Ore),
+			Materials = table.clone(data.Inventory.Materials),
+			Capacity = table.clone(data.Inventory.Capacity),
+			Tools = table.clone(data.Tools),
+		})
+	end
+
+	DataService.DataLoaded:Connect(syncPlayer)
+	DataService.DataReset:Connect(syncPlayer)
+	InventoryService.InventoryChanged:Connect(function(player: Player)
+		syncPlayer(player)
+	end)
+
+	Net.OnServerEvent("RequestInventorySync", function(player)
+		syncPlayer(player)
+	end, {
+		ValidateArguments = function(_player, ...)
+			return select("#", ...) == 0
+		end,
+	})
 end
 
 local function getInventory(player: Player): Inventory?

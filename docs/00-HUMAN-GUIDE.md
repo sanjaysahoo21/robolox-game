@@ -104,3 +104,10 @@ Each phase in the roadmap has a **Human prerequisites** list. Do not start the A
 | Diamond pack prices | Placeholder in `Config/Products.luau` |
 | Castle styles | 3 at launch (Stone, Timber, Sunrise) |
 | Season length | 4 weeks |
+
+## 9. Current development controls
+
+- Hold **Left Shift** to sprint on desktop; hold the on-screen Sprint button on touch devices.
+- Open **Inventory** from the top-right button or press **I**. It lists seeds, harvested crops, fish, ore, materials, tools, and implements.
+- Select **Ride bicycle** in Inventory to ride faster; select **Walk (dismount bicycle)** to switch back.
+- All 24 plots and all configured crops are available, but each player still owns only their assigned farm slot.

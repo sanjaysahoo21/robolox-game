@@ -29,7 +29,7 @@
     Capacity = { Crops = 30, Fish = 20, Ore = 40 },
   },
 
-  Tools = { Pickaxe = 1, Rod = 1, Tractor = 0, Implements = {} },
+  Tools = { Pickaxe = 1, Rod = 1, Tractor = 0, Bicycle = 1, Implements = {} },
 
   Farm = {
     PlotsOwned = 4,

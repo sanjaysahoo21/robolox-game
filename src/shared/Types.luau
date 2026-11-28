@@ -40,6 +40,7 @@ export type PlayerData = {
 		Pickaxe: number,
 		Rod: number,
 		Tractor: number,
+		Bicycle: number,
 		Implements: { [string]: number },
 	},
 	Farm: {
@@ -111,6 +112,7 @@ local DataTemplate: PlayerData = {
 		Pickaxe = 1,
 		Rod = 1,
 		Tractor = 0,
+		Bicycle = 1,
 		Implements = {},
 	},
 	Farm = {

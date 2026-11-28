@@ -69,3 +69,5 @@
 **Done when:** P2-01..08 ticked, T1–T7 pass, tag `phase-2-complete`.
 
 Implementation decisions: purchased seeds use a separate uncapped seed pouch (developer selected); crop capacity applies only to harvested produce. The Phase 2 starter progression is 100 XP per harvest and `100 × currentLevel` XP per next level, approved for this prototype and subject to playtest tuning.
+
+Development availability: all 24 plots in each player's assigned slot and all configured crops are unlocked in every server until final progression rules are planned. Farm slots remain private. Sprint, an inventory viewer, and a free starting bicycle are added as development quality-of-life features.

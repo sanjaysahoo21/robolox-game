@@ -24,7 +24,7 @@ Update after every task. Agent: tick `[x]`, add one line of notes. Humans: tick 
 - [ ] P2-H0 World prerequisites (island, slots, tags)
 - [ ] P2-01 … P2-08
 - [x] P2-H1 Playtests T1–T7 passed (human-reported)
-- [ ] P2-H1 Tuning (not separately confirmed)
+- [ ] P2-H1 Development features (playtest pending)
 
 ## Phase 3 — Tractor, automation, Trading Post
 - [ ] P3-H0 Tractor/implement/Trading Post models
@@ -76,3 +76,4 @@ Update after every task. Agent: tick `[x]`, add one line of notes. Humans: tick 
 - 2026-11-28 — Studio farm testing — All 24 plots are now unlocked in Studio for the assigned player only; live servers keep the saved plot count and private slot ownership. The active playtest was left running.
 - 2026-11-28 — Farm loop playtest — Human verified buying seeds, tilling soil, planting Radish, waiting for it to grow, and harvesting. This confirms the basic planting-to-harvest loop; crop persistence across rejoin and remaining Phase 2 checks are still unverified.
 - 2026-11-28 — Phase 1/2 human tests — Human reports all Phase 1 T1–T9 and Phase 2 T1–T7 tests passed, including the full-inventory harvest rejection (P2 T6). Implementation task checkboxes remain pending verification; completion tags have not been created.
+- 2026-11-28 — Development quality-of-life features — Added sprint controls, a live inventory viewer, a free bicycle with ride/walk toggle, and unlocked all plots and configured crops in every server while preserving private farm slots. Rojo build and whitespace checks pass. Needs human: sync/restart Studio and test desktop/mobile sprint, inventory updates and persistence, bicycle mounting/dismounting and respawn, and unlocked content.

@@ -15,6 +15,10 @@ local REMOTE_CLASSES: { [string]: "RemoteEvent" | "RemoteFunction" } = {
 	RequestHarvest = "RemoteEvent",
 	RequestPump = "RemoteEvent",
 	RequestBuySeeds = "RemoteEvent",
+	InventorySync = "RemoteEvent",
+	RequestInventorySync = "RemoteEvent",
+	RequestSprint = "RemoteEvent",
+	RequestRideBicycle = "RemoteEvent",
 }
 
 local function getRemotesFolder(): Folder

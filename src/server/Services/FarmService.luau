@@ -2,7 +2,6 @@
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Crops = require(Shared:WaitForChild("Config"):WaitForChild("Crops"))
@@ -52,11 +51,8 @@ local function validPlotIndex(value: any): boolean
 		and value == math.floor(value)
 end
 
-local function getPlotsOwned(data: PlayerData): number
-	if RunService:IsStudio() then
-		return FarmConfig.MaxPlotCount
-	end
-	return math.clamp(math.floor(data.Farm.PlotsOwned), 0, FarmConfig.MaxPlotCount)
+local function getPlotsOwned(): number
+	return FarmConfig.MaxPlotCount
 end
 
 local function isUnlocked(player: Player, cropId: string): boolean
@@ -138,7 +134,7 @@ local function makeSnapshot(player: Player): { [string]: any }?
 
 	local now = os.time()
 	local plots: { [string]: any } = {}
-	local plotsOwned = getPlotsOwned(data)
+	local plotsOwned = getPlotsOwned()
 	for index = 1, plotsOwned do
 		local key = tostring(index)
 		local plotData = data.Farm.Plots[key]
@@ -198,7 +194,7 @@ local function getOwnedPlot(player: Player, plotIndex: number): (BasePart?, Play
 	if data == nil then
 		return nil, nil, "Your data is still loading."
 	end
-	if plotIndex > getPlotsOwned(data) then
+	if plotIndex > getPlotsOwned() then
 		return nil, nil, "This plot is locked."
 	end
 	local plot = PlotService:GetPlot(player, plotIndex)

@@ -11,12 +11,12 @@ local Levels: LevelConfig = {
 	XPPerLevel = 100,
 	CropUnlocks = {
 		Radish = 1,
-		Wheat = 2,
-		Carrot = 3,
-		Potato = 5,
-		Tomato = 7,
-		Pumpkin = 10,
-		GoldenMelon = 14,
+		Wheat = 1,
+		Carrot = 1,
+		Potato = 1,
+		Tomato = 1,
+		Pumpkin = 1,
+		GoldenMelon = 1,
 	},
 }
 
