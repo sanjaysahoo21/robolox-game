@@ -39,6 +39,7 @@ local snapshot: any = nil
 local activeView: View = "Closed"
 local selectedPlotIndex: number? = nil
 local lastMessage = ""
+local plotAccessMessage: string? = nil
 local serverTimeOffset = 0
 local screenGui: ScreenGui? = nil
 local panel: Frame? = nil
@@ -51,6 +52,7 @@ local visuals: { [number]: Visual } = {}
 local function closeMenu()
 	activeView = "Closed"
 	selectedPlotIndex = nil
+	plotAccessMessage = nil
 	if panel ~= nil then
 		panel.Visible = false
 	end
@@ -156,41 +158,45 @@ local function renderPlotMenu()
 	end
 	titleLabel.Text = string.format("Farm Plot %d", plotIndex)
 
-	local plotData = currentPlotData(plotIndex)
-	local stage = getLocalStage(plotData)
-	if stage == "Empty" then
-		makeButton("Till soil", true, function()
-			sendPlotAction(stage, plotIndex)
-		end)
-	elseif stage == "Tilled" then
-		makeButton("Choose a seed to plant", false, nil)
-		local seeds = if snapshot ~= nil then snapshot.Seeds else {}
-		for cropId, cropConfig in pairs(Crops) do
-			local requiredLevel = Levels.CropUnlocks[cropId]
-			local unlocked = typeof(requiredLevel) == "number"
-				and snapshot ~= nil
-				and snapshot.Level >= requiredLevel
-			local count = seeds[cropId] or 0
-			local text = string.format("%s  ·  Seeds: %d", cropId, count)
-			if not unlocked then
-				text = string.format("%s  ·  Unlocks at level %d", cropId, requiredLevel or 1)
-			end
-			makeButton(text, unlocked and count > 0, function()
-				remotes.RequestPlant:FireServer(plotIndex, cropId)
-			end)
-		end
-	elseif stage == "Planted" then
-		makeButton("Water crop", true, function()
-			sendPlotAction(stage, plotIndex)
-		end)
-	elseif stage == "Growing" then
-		makeButton("Growing — come back when ready", false, nil)
-	elseif stage == "Ready" then
-		makeButton("Harvest crop", true, function()
-			sendPlotAction(stage, plotIndex)
-		end)
+	if plotAccessMessage ~= nil then
+		makeButton(plotAccessMessage, false, nil)
 	else
-		makeButton("Plot data needs refreshing", false, nil)
+		local plotData = currentPlotData(plotIndex)
+		local stage = getLocalStage(plotData)
+		if stage == "Empty" then
+			makeButton("Till soil", true, function()
+				sendPlotAction(stage, plotIndex)
+			end)
+		elseif stage == "Tilled" then
+			makeButton("Choose a seed to plant", false, nil)
+			local seeds = if snapshot ~= nil then snapshot.Seeds else {}
+			for cropId, cropConfig in pairs(Crops) do
+				local requiredLevel = Levels.CropUnlocks[cropId]
+				local unlocked = typeof(requiredLevel) == "number"
+					and snapshot ~= nil
+					and snapshot.Level >= requiredLevel
+				local count = seeds[cropId] or 0
+				local text = string.format("%s  ·  Seeds: %d", cropId, count)
+				if not unlocked then
+					text = string.format("%s  ·  Unlocks at level %d", cropId, requiredLevel or 1)
+				end
+				makeButton(text, unlocked and count > 0, function()
+					remotes.RequestPlant:FireServer(plotIndex, cropId)
+				end)
+			end
+		elseif stage == "Planted" then
+			makeButton("Water crop", true, function()
+				sendPlotAction(stage, plotIndex)
+			end)
+		elseif stage == "Growing" then
+			makeButton("Growing — come back when ready", false, nil)
+		elseif stage == "Ready" then
+			makeButton("Harvest crop", true, function()
+				sendPlotAction(stage, plotIndex)
+			end)
+		else
+			makeButton("Plot data needs refreshing", false, nil)
+		end
 	end
 
 	makeButton("Close", true, closeMenu)
@@ -484,8 +490,19 @@ local function openPrompt(prompt: ProximityPrompt)
 			plot = plot.Parent
 		end
 		local index = if plot then plot:GetAttribute("PlotIndex") else nil
-		if typeof(index) == "number" and index <= (snapshot and snapshot.PlotsOwned or 0) then
+		if typeof(index) == "number" then
 			selectedPlotIndex = index
+			local slot = if plot then getTaggedSlot(plot) else nil
+			local farmSlotId = if snapshot ~= nil then snapshot.SlotId else player:GetAttribute("FarmSlotId")
+			if typeof(farmSlotId) ~= "number" or snapshot == nil then
+				plotAccessMessage = "Your farm is still loading."
+			elseif slot == nil or slot:GetAttribute("SlotId") ~= farmSlotId then
+				plotAccessMessage = "This plot belongs to another player's farm."
+			elseif index > snapshot.PlotsOwned then
+				plotAccessMessage = "This plot is locked."
+			else
+				plotAccessMessage = nil
+			end
 			lastMessage = ""
 			renderPlotMenu()
 		end
