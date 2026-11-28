@@ -81,7 +81,7 @@ local function createBicycle(player: Player): boolean
 	local root = Instance.new("Part")
 	root.Name = "BikeRoot"
 	root.Size = Vector3.new(0.1, 0.1, 0.1)
-	root.CFrame = rootPart.CFrame * CFrame.new(0, -2.35, -0.55)
+	root.CFrame = rootPart.CFrame * CFrame.new(1.15, -2.35, -0.55)
 	root.Transparency = 1
 	root.Anchored = false
 	root.Massless = true

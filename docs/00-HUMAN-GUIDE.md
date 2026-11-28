@@ -109,5 +109,5 @@ Each phase in the roadmap has a **Human prerequisites** list. Do not start the A
 
 - Hold **W + Left Shift** together to sprint forward on desktop; hold the on-screen Sprint button on touch devices.
 - Open **Inventory** from the top-right button or press **I**. It lists seeds, harvested crops, fish, ore, materials, tools, and implements.
-- Select **Ride bicycle** in Inventory to spawn and ride the bicycle faster; select **Walk (dismount bicycle)** to remove it and switch back.
+- Select **Ride bicycle** in Inventory to spawn a visible bicycle beside your character and move faster; select **Walk (dismount bicycle)** to remove it and restore walking speed.
 - All 24 plots and all configured crops are available, but each player still owns only their assigned farm slot.
