@@ -67,3 +67,5 @@ Update after every task. Agent: tick `[x]`, add one line of notes. Humans: tick 
 
 ## Notes from agent sessions
 (Agent appends: date, task, what changed, open items "Needs human")
+- 2026-03-20 — Phase 1 source implementation — Added the Rojo mapping and P1 source modules, including the vendored ProfileStore license. JSON and whitespace checks pass. Rojo/Luau tools are not available in PATH, so source sync and Studio playtests remain unverified. Needs human: verify/install Rojo, sync to the Countryside place, then run T1–T9.
+- 2026-11-28 — Countryside shoreline — Rounded and tapered the island terrain, adjusted coastal props, and restored the surrounding ocean. Saved to Team Create as version 24 (not published); Phase 2 systems remain incomplete.

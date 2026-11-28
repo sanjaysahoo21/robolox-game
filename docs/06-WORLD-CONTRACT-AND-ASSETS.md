@@ -43,7 +43,7 @@ Attribute types: numbers and strings only. Slot IDs start at 1 and are contiguou
 ## 3. Art direction
 
 - Low-poly cozy, saturated but soft colors, simple shapes, readable at phone size.
-- Palette: pick 6–8 colors and reuse (humans decide; write them here once chosen).
+- Chosen Countryside prototype palette: Meadow Green `#7FCB78`, Pine `#3E7B5B`, Lagoon `#48B9CE`, Soil `#80543A`, Warm Stone `#9B9A82`, Cedar `#A66F46`, Cream `#F5E9CE`, and Sunflower `#E7B64A`.
 - Lighting: warm daylight, soft shadows. Mine: darker with lamps for readability.
 - UI: rounded panels, large touch targets (minimum ~44 px on a 1080p-equivalent layout), clear icons, high-contrast numbers.
 
