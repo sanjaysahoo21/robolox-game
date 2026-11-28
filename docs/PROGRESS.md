@@ -18,12 +18,13 @@ Update after every task. Agent: tick `[x]`, add one line of notes. Humans: tick 
 - [ ] P1-05 Net helper
 - [ ] P1-06 HUD
 - [ ] P1-07 DevTools
-- [ ] P1-H2 Tests T1–T9, tag `phase-1-complete`
+- [x] P1-H2 Tests T1–T9 passed (human-reported); tag `phase-1-complete` pending
 
 ## Phase 2 — Farm plots and crops
 - [ ] P2-H0 World prerequisites (island, slots, tags)
 - [ ] P2-01 … P2-08
-- [ ] P2-H1 Playtest and tuning
+- [x] P2-H1 Playtests T1–T7 passed (human-reported)
+- [ ] P2-H1 Tuning (not separately confirmed)
 
 ## Phase 3 — Tractor, automation, Trading Post
 - [ ] P3-H0 Tractor/implement/Trading Post models
@@ -74,3 +75,4 @@ Update after every task. Agent: tick `[x]`, add one line of notes. Humans: tick 
 - 2026-11-28 — Farm prompt feedback — Studio diagnostics found the player at another slot's plot 14 while assigned to slot 1; the client silently ignored locked/unowned plot prompts. The controller now opens a disabled explanation instead. Rojo build passes; restart Play to load and verify the client change. For the farm test, use plots 1–4 in the assigned slot.
 - 2026-11-28 — Studio farm testing — All 24 plots are now unlocked in Studio for the assigned player only; live servers keep the saved plot count and private slot ownership. The active playtest was left running.
 - 2026-11-28 — Farm loop playtest — Human verified buying seeds, tilling soil, planting Radish, waiting for it to grow, and harvesting. This confirms the basic planting-to-harvest loop; crop persistence across rejoin and remaining Phase 2 checks are still unverified.
+- 2026-11-28 — Phase 1/2 human tests — Human reports all Phase 1 T1–T9 and Phase 2 T1–T7 tests passed, including the full-inventory harvest rejection (P2 T6). Implementation task checkboxes remain pending verification; completion tags have not been created.
