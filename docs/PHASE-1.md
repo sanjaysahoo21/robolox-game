@@ -56,7 +56,7 @@ Make sure the Rojo project maps the folders below (adjust the `rojo init` output
 **Build**
 - `src/shared/Config/Economy.luau` returning a table with:
   - `StartingCoins = 100`
-  - `StartingDiamonds = 0`
+  - `StartingDiamonds = 10`
   - `MaxCoins = 1_000_000_000_000`
   - `MaxDiamonds = 1_000_000`
 - `src/shared/Types.luau` exporting the `PlayerData` type and a `DataTemplate` (see P1-03).

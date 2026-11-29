@@ -17,7 +17,7 @@ For the two human developers. The AI agent does not need to read this file.
 | Game feel and fun | ❌ | ✅ playtests and decides |
 | Security tests (exploit attempts) | ✅ writes checks and test scripts | ✅ tries to break it |
 | Roblox dashboard (publish, passes, products, thumbnails, age rating) | ❌ | ✅ |
-| Product IDs and Robux prices | ❌ | ✅ fills `Config/Products.luau` |
+| Product IDs and Robux prices | ❌ | ✅ creates Developer Products, fills `src/shared/Config/Products.luau`, and sets Robux prices in Creator Dashboard |
 | Balance and economy decisions | Proposes in reports | ✅ decides |
 | Documentation updates | ✅ `PROGRESS.md`, doc fixes | Reviews |
 
@@ -108,6 +108,6 @@ Each phase in the roadmap has a **Human prerequisites** list. Do not start the A
 ## 9. Current development controls
 
 - Hold **W + Left Shift** together to sprint forward on desktop; hold the on-screen Sprint button on touch devices.
-- Open **Inventory** from the top-right button or press **I**. It lists seeds, harvested crops, fish, ore, materials, tools, and implements.
-- Select **Ride bicycle** in Inventory to mount the bicycle. Use **W/S** to accelerate or reverse and **A/D** to steer (or the vehicle controls on touch); nearby farm prompts remain available while riding. Press **Space** or select **Walk (dismount bicycle)** to get off.
+- Open **Inventory** from the top-right button or press **I**. Seeds, harvested crops, fish, ore, materials, the fishing log, and tools appear as icon tiles in a scrollable grid.
+- Use the **Ride/Walk** action on the Bicycle tile to mount or dismount. Use **W/S** to accelerate or reverse and **A/D** to steer (or the vehicle controls on touch); nearby farm prompts remain available while riding. Press **Space** to get off.
 - All 24 plots and all configured crops are available, but each player still owns only their assigned farm slot.

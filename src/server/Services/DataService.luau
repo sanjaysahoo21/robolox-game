@@ -6,7 +6,11 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Economy = require(Shared:WaitForChild("Config"):WaitForChild("Economy"))
+local DayCycle = require(Shared:WaitForChild("Config"):WaitForChild("DayCycle"))
+local DairyConfig = require(Shared:WaitForChild("Config"):WaitForChild("Dairy"))
 local FarmConfig = require(Shared:WaitForChild("Config"):WaitForChild("Farm"))
+local InventoryConfig = require(Shared:WaitForChild("Config"):WaitForChild("Inventory"))
+local TradingPost = require(Shared:WaitForChild("Config"):WaitForChild("TradingPost"))
 local Water = require(Shared:WaitForChild("Config"):WaitForChild("Water"))
 local Types = require(Shared:WaitForChild("Types"))
 local Migrations = require(Shared:WaitForChild("Migrations"))
@@ -15,6 +19,7 @@ local ProfileStore = require(Shared:WaitForChild("Packages"):WaitForChild("Profi
 type PlayerData = Types.PlayerData
 type Profile = ProfileStore.Profile<PlayerData>
 type SessionStore = ProfileStore.ProfileStore<PlayerData>
+type CapacityCategory = "Crops" | "Fish" | "Ore"
 
 local DATA_STORE_NAME = "KingdomPlayerData_V1"
 local DATA_WAIT_TIMEOUT = 15
@@ -73,6 +78,7 @@ local function sanitizeCurrency(value: any, defaultValue: number, maximum: numbe
 end
 
 local function sanitizeCountTable(items: { [string]: number }, label: string, userId: number)
+	local maximum = 2 ^ 53 - 1
 	for itemId, amount in pairs(items) do
 		if typeof(itemId) ~= "string"
 			or #itemId == 0
@@ -85,12 +91,35 @@ local function sanitizeCountTable(items: { [string]: number }, label: string, us
 			warn(string.format("[DataService] Removed invalid %s entry for %d", label, userId))
 			items[itemId] = nil
 		else
-			items[itemId] = math.floor(amount)
+			items[itemId] = math.floor(math.min(amount, maximum))
 		end
 	end
 end
 
+local function countStoredItems(items: { [string]: number }): number
+	local total = 0
+	local maximum = 2 ^ 53 - 1
+	for _, amount in pairs(items) do
+		total += math.min(amount, maximum - total)
+	end
+	return total
+end
+
 local function sanitizeProfile(player: Player, data: PlayerData)
+	if typeof(data.Purchases) ~= "table" then
+		warn(string.format("[DataService] Repaired invalid purchases for %d", player.UserId))
+		data.Purchases = { Passes = {}, Receipts = {} }
+	else
+		if typeof(data.Purchases.Passes) ~= "table" then
+			warn(string.format("[DataService] Repaired invalid pass purchases for %d", player.UserId))
+			data.Purchases.Passes = {}
+		end
+		if typeof(data.Purchases.Receipts) ~= "table" then
+			warn(string.format("[DataService] Repaired invalid purchase receipts for %d", player.UserId))
+			data.Purchases.Receipts = {}
+		end
+	end
+
 	local xp = data.XP
 	if typeof(xp) ~= "number" or xp ~= xp or xp < 0 or xp == math.huge then
 		warn(string.format("[DataService] Repaired invalid XP for %d", player.UserId))
@@ -104,6 +133,106 @@ local function sanitizeProfile(player: Player, data: PlayerData)
 	sanitizeCountTable(data.Inventory.Fish, "fish inventory", player.UserId)
 	sanitizeCountTable(data.Inventory.Ore, "ore inventory", player.UserId)
 	sanitizeCountTable(data.Inventory.Materials, "material inventory", player.UserId)
+	if typeof(data.Fishing.Collection) ~= "table" then
+		warn(string.format("[DataService] Repaired invalid fishing collection for %d", player.UserId))
+		data.Fishing.Collection = {}
+	else
+		for fishId, discovered in pairs(data.Fishing.Collection) do
+			local validFishId = typeof(fishId) == "string" and #fishId > 0 and #fishId <= 64
+			local validDiscovery = discovered == true
+				or (typeof(discovered) == "number"
+					and discovered == discovered
+					and discovered > 0
+					and discovered < math.huge)
+			if not validFishId or not validDiscovery then
+				warn(string.format("[DataService] Removed invalid fishing collection entry for %d", player.UserId))
+				data.Fishing.Collection[fishId] = nil
+			else
+				data.Fishing.Collection[fishId] = true
+			end
+		end
+	end
+	if typeof(data.Fishing.Tub) ~= "table" then
+		warn(string.format("[DataService] Repaired invalid fishing tub for %d", player.UserId))
+		data.Fishing.Tub = {}
+	end
+	sanitizeCountTable(data.Fishing.Tub, "fishing tub", player.UserId)
+
+	if typeof(data.Dairy) ~= "table" then
+		warn(string.format("[DataService] Repaired invalid dairy data for %d", player.UserId))
+		data.Dairy = {
+			LastMilkedDay = {},
+			OwnedCowCount = 0,
+		}
+	elseif typeof(data.Dairy.LastMilkedDay) ~= "table" then
+		warn(string.format("[DataService] Repaired invalid dairy collection for %d", player.UserId))
+		data.Dairy.LastMilkedDay = {}
+	end
+	if typeof(data.Dairy.LastMilkedDay) == "table" then
+		local currentDayId = math.floor(os.time() / DayCycle.DayLengthSeconds)
+		for cowId, dayId in pairs(data.Dairy.LastMilkedDay) do
+			local validCowId = typeof(cowId) == "string" and #cowId > 0 and #cowId <= 64
+			local validDayId = typeof(dayId) == "number"
+				and dayId == dayId
+				and dayId >= 0
+				and dayId < math.huge
+				and dayId == math.floor(dayId)
+				and dayId <= currentDayId
+			if not validCowId or not validDayId then
+				warn(string.format("[DataService] Removed invalid dairy collection for %d", player.UserId))
+				data.Dairy.LastMilkedDay[cowId] = nil
+			end
+		end
+	end
+	local ownedCowCount = data.Dairy.OwnedCowCount
+	if typeof(ownedCowCount) ~= "number"
+		or ownedCowCount ~= ownedCowCount
+		or ownedCowCount == math.huge
+	then
+		warn(string.format("[DataService] Repaired invalid owned cow count for %d", player.UserId))
+		ownedCowCount = 0
+	end
+	data.Dairy.OwnedCowCount = math.clamp(
+		math.floor(ownedCowCount),
+		0,
+		DairyConfig.MaxPurchasedCowsPerPlayer
+	)
+
+	local upgradeLevel = data.Farm.CropCapacityUpgradeLevel
+	if typeof(upgradeLevel) ~= "number" or upgradeLevel ~= upgradeLevel or upgradeLevel == math.huge then
+		warn(string.format("[DataService] Repaired invalid crop capacity upgrade for %d", player.UserId))
+		upgradeLevel = 0
+	end
+	data.Farm.CropCapacityUpgradeLevel = math.clamp(
+		math.floor(upgradeLevel),
+		0,
+		TradingPost.MaxCropCapacityUpgrades
+	)
+
+	if typeof(data.Inventory.Capacity) ~= "table" then
+		warn(string.format("[DataService] Repaired invalid inventory capacity for %d", player.UserId))
+		data.Inventory.Capacity = table.clone(InventoryConfig.Capacity)
+	end
+	local capacity = data.Inventory.Capacity
+	local categories: { CapacityCategory } = { "Crops", "Fish", "Ore" }
+	for _, category in ipairs(categories) do
+		local baseline = InventoryConfig.Capacity[category]
+		local stored = capacity[category]
+		if typeof(stored) ~= "number" or stored ~= stored or stored < 0 or stored == math.huge then
+			warn(string.format("[DataService] Repaired invalid %s capacity for %d", category, player.UserId))
+			stored = baseline
+		end
+		capacity[category] = math.max(baseline, math.floor(stored))
+	end
+	local cropCapacityFromUpgrades = InventoryConfig.Capacity.Crops
+		+ data.Farm.CropCapacityUpgradeLevel * TradingPost.CropCapacityIncrease
+	capacity.Crops = math.max(
+		capacity.Crops,
+		cropCapacityFromUpgrades,
+		countStoredItems(data.Inventory.Crops)
+	)
+	capacity.Fish = math.max(capacity.Fish, countStoredItems(data.Inventory.Fish))
+	capacity.Ore = math.max(capacity.Ore, countStoredItems(data.Inventory.Ore))
 
 	local plotsOwned = data.Farm.PlotsOwned
 	if typeof(plotsOwned) ~= "number" or plotsOwned ~= plotsOwned then
@@ -287,6 +416,23 @@ end
 
 function DataService:IsLoaded(player: Player): boolean
 	return self:GetData(player) ~= nil
+end
+
+function DataService:Save(player: Player): boolean
+	local profile = profiles[player]
+	if profile == nil or not profile:IsActive() then
+		warn(string.format("[DataService] Cannot save unloaded profile for %d", player.UserId))
+		return false
+	end
+
+	local succeeded, errorMessage = pcall(function()
+		profile:Save()
+	end)
+	if not succeeded then
+		warn(string.format("[DataService] Could not queue save for %d: %s", player.UserId, tostring(errorMessage)))
+		return false
+	end
+	return true
 end
 
 function DataService:ResetData(player: Player): boolean

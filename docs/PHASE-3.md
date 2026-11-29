@@ -1,58 +1,30 @@
-# PHASE 3 — Tractor, automation and Trading Post
+# Phase 3 — Trading Post and Crop Storage
 
-**Goal:** Players drive a tractor with implements (plow, seeder, sprayer, harvester), load crops, and sell them at the Trading Post.
-**Specs:** `docs/systems/farming.md` (sections 6–7), `docs/02-ECONOMY.md` (tools).
-**Out of scope:** fishing/mining content, Farm Mill (Town Island), shop purchases.
+## Scope decision
 
-## Human prerequisites
-- Tractor model with `VehicleSeat`, attachment points for implements, trailer model.
-- `TradingPost` building with `SellCounter` part(s), `TractorSpawn` part per slot.
-- Test that the tractor drives acceptably on the island terrain.
+This implementation includes crop selling and a persisted crop-capacity upgrade at the Trading Post. Tractor spawning, driving, implements, automation, and tractor UI are explicitly deferred and are not part of the playable game in this phase.
 
-## Tasks
+The Studio place already contains a tagged Trading Post sell counter. The server also creates the counter prompt at runtime if one is missing.
 
-### P3-01 — TractorService
-- Spawn one tractor per player at `TractorSpawn`, owned by that player; despawn on leave or after idle time.
-- Only the owner can sit. Anti-fling: clamp velocity, reset if flipped/out of bounds, cooldown on respawn.
-- **Accept:** other players cannot drive it; no lingering tractors after leave.
+## Deliverables
 
-### P3-02 — Implements
-- Equip one implement at a time (Plow, Seeder, Sprayer, Harvester), gated by level and tool tier from `Config/Tools.luau`.
-- Remote `RequestTractorAction(implement, tileIndices)` is **batched but verified per tile**: tile in the player's slot, within implement range of the tractor, state machine allows it, resources available, per-implement cooldown, max tiles per call.
-- Behavior: plow tills; seeder plants the selected crop and consumes seeds; sprayer waters and consumes tank units; harvester harvests Ready tiles into inventory (capacity checked).
-- Reuse `FarmService` functions; do not duplicate state logic.
-- **Accept:** any invalid tile in a batch is skipped and reported; no cross-slot effects.
-
-### P3-03 — Tool tiers and unlocks
-- `Config/Tools.luau` defines tiers, levels, costs (Coins + materials), implement unlocks.
-- Upgrade remote validates cost and level; deduct atomically.
-- **Accept:** gates enforced; costs charged once.
-
-### P3-04 — TradingPostService
-- Remotes: `RequestSellAll(category)` and `RequestSell(itemId, amount)`.
-- Validate near a `SellCounter`, inventory holds items, price from config (crops now; fish/ore tables already prepared for Phases 4–5).
-- Total = Σ price × amount, computed server-side; remove items and add Coins in one function; log reason `Sell`.
-- Optional oversell dip: if sold amount of one item exceeds a threshold in a short window, price drops temporarily (config, can be disabled).
-- **Accept:** exact totals; items cannot be sold twice; far-away calls rejected.
-
-### P3-05 — Trailer and load flow
-- Trailer capacity upgrade increases crop capacity; harvested crops go to inventory (visual load on the trailer is a client effect).
-- "Backpack full" prompt with pointer to the Trading Post.
-- **Accept:** capacity respected; trailer visuals optional.
-
-### P3-06 — Mobile tractor controls
-- Large on-screen drive controls, implement selector buttons, optional steering assist (auto-straighten).
-- **Accept:** playable on a phone emulator.
-
-## Tests (human)
-| # | Test | Expected |
+| ID | Task | Acceptance |
 |---|---|---|
-| T1 | Drive plow over tiles | Tiles tilled |
-| T2 | Seeder, sprayer, harvester in sequence | Full loop with the tractor |
-| T3 | Try using another player's tractor | Not allowed |
-| T4 | Sell all at Trading Post | Coins correct |
-| T5 | Send tile lists with far or foreign tiles (test tool) | Rejected |
-| T6 | Flip tractor / drive off map | Recovers safely |
-| T7 | Phone emulator | Drivable |
+| P3-01 | Add server-validated crop sales at the Trading Post | Server checks proximity, calculates prices from `Config/Crops.luau`, removes sold items once, and awards Coins without exceeding the currency cap |
+| P3-02 | Add a persisted crop-storage upgrade at the Trading Post | Three upgrade tiers add 30 crop slots each; costs are 250, 500, and 1,000 Coins; inventory capacity syncs and survives rejoin |
+| P3-03 | Add a simple, icon-first Trading Post UI | Crop icons show the harvest; one primary action sells all crops, with storage upgrade kept secondary |
+| P3-04 | Remove tractor and implement gameplay UI | The inventory shows supported tools only; legacy profile fields are preserved but not exposed as active features |
 
-**Done when:** P3-01..06 ticked, T1–T7 pass, tag `phase-3-complete`.
+Upgrade values are starter economy settings in `Config/TradingPost.luau`; the base crop capacity remains configured in `Config/Inventory.luau`.
+
+## Human playtest checklist
+
+- [ ] Open the Trading Post prompt and verify the icon-led crop display and single sell action are clear.
+- [ ] Tap sell once; verify all harvested crops are removed and Coins update once.
+- [ ] Attempt sales away from the counter; verify the server rejects them without changing inventory or currency.
+- [ ] Buy each storage tier; verify capacity increases by 30 slots, costs scale as configured, and the tier/capacity persist after rejoining.
+- [ ] Fill crop storage and harvest again; verify the harvest warning directs the player to the Trading Post.
+- [ ] Verify tractor controls, implements, and tractor inventory entries are not available.
+- [ ] Check the Trading Post UI and prompt on a phone-sized screen.
+
+Passing these checks completes only the non-tractor Phase 3 slice. Tractor and automation work remains deferred and must not be reported as implemented or playtested.

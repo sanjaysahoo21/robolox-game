@@ -10,11 +10,11 @@
 | Likes | Inside `Town_<UserId>` or small separate key | Daily like counters |
 | Purchases | Inside profile `Purchases` | Receipt IDs for idempotency |
 
-## 2. Profile v2 (`Player_<UserId>`)
+## 2. Profile v5 (`Player_<UserId>`)
 
 ```lua
 {
-  Version = 2,
+  Version = 5,
   CreatedAt = 0, LastLogin = 0,
 
   Coins = 100, Diamonds = 0,
@@ -37,7 +37,11 @@
     WaterTank = { Units = 0, UpdatedAt = 0 },
   },
 
-  Fishing = { Collection = {}, Bait = {} },   -- Collection[fishId] = bestSize or true
+  Fishing = { Collection = {}, Bait = {}, Tub = {} }, -- Tub holds catches until collected
+
+  Dairy = {
+    LastMilkedDay = {}, -- [cowId] = in-game day id
+  },
 
   Mining = { DailyDiamondsFound = 0, DailyResetAt = 0 },
 
@@ -59,7 +63,7 @@
 
 Sparse tables only store non-empty entries (an empty plot is simply missing).
 
-The v1-to-v2 migration adds XP, inventory, tool, farm, and later-phase template fields while preserving existing currency and timestamps.
+Profile migrations run sequentially from the saved version. The v4-to-v5 migration initializes `Dairy.LastMilkedDay` while preserving existing profile data.
 
 ## 2b. Castle layout (`Town_<UserId>`)
 

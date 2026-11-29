@@ -20,7 +20,7 @@
 | `FarmService` | Plot state machine, crops, watering | 2 |
 | `TractorService` | Tractor spawn, implements, range checks | 3 |
 | `TradingPostService` | Sell items, price rules | 3 |
-| `FishingService` | Cast, bite, reel validation, loot | 4 |
+| `FishingService` | Timed Catch validation, catch animation, loot | 4 |
 | `MiningService` | Cells, hits, loot, regrowth sweep | 5 |
 | `IslandService` | Assigns Player Island slots | 6 |
 | `CastleService` | Placement validation, save/load layout | 6 |

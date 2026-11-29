@@ -28,24 +28,34 @@ local InventoryService = {
 	InventoryChanged = inventoryChangedEvent.Event,
 }
 
-function InventoryService.Init()
-	local function syncPlayer(player: Player)
-		local data = DataService:GetData(player)
-		if data == nil then
-			return
-		end
-
-		inventorySyncRemote:FireClient(player, {
-			Crops = table.clone(data.Inventory.Crops),
-			Seeds = table.clone(data.Inventory.Seeds),
-			Fish = table.clone(data.Inventory.Fish),
-			Ore = table.clone(data.Inventory.Ore),
-			Materials = table.clone(data.Inventory.Materials),
-			Capacity = table.clone(data.Inventory.Capacity),
-			Tools = table.clone(data.Tools),
-		})
+local function syncPlayer(player: Player)
+	local data = DataService:GetData(player)
+	if data == nil then
+		return
 	end
 
+	inventorySyncRemote:FireClient(player, {
+		Crops = table.clone(data.Inventory.Crops),
+		Seeds = table.clone(data.Inventory.Seeds),
+		Fish = table.clone(data.Inventory.Fish),
+		Ore = table.clone(data.Inventory.Ore),
+		Materials = table.clone(data.Inventory.Materials),
+		FishingCollection = table.clone(data.Fishing.Collection),
+		Capacity = table.clone(data.Inventory.Capacity),
+		CropCapacityUpgradeLevel = data.Farm.CropCapacityUpgradeLevel,
+		Tools = {
+			Pickaxe = data.Tools.Pickaxe,
+			Rod = data.Tools.Rod,
+			Bicycle = data.Tools.Bicycle,
+		},
+	})
+end
+
+function InventoryService:SyncPlayer(player: Player)
+	syncPlayer(player)
+end
+
+function InventoryService.Init()
 	DataService.DataLoaded:Connect(syncPlayer)
 	DataService.DataReset:Connect(syncPlayer)
 	InventoryService.InventoryChanged:Connect(function(player: Player)
@@ -178,6 +188,79 @@ function InventoryService:Remove(player: Player, category: Category, itemId: str
 		items[itemId] = newCount
 	end
 	inventoryChangedEvent:Fire(player, category, itemId, newCount)
+	return true
+end
+
+local function validateBatch(items: { [string]: number }): boolean
+	if typeof(items) ~= "table" then
+		return false
+	end
+	local foundItem = false
+	for itemId, amount in pairs(items) do
+		if typeof(itemId) ~= "string" or #itemId == 0 or #itemId > 64 or not validAmount(amount) then
+			return false
+		end
+		foundItem = true
+	end
+	return foundItem
+end
+
+function InventoryService:AddMany(player: Player, category: Category, amounts: { [string]: number }): boolean
+	local inventory = getInventory(player)
+	if inventory == nil or not isCategory(category) or not validateBatch(amounts) then
+		return false
+	end
+
+	local totalAmount = 0
+	for _, amount in pairs(amounts) do
+		if amount > 2 ^ 53 - 1 - totalAmount then
+			return false
+		end
+		totalAmount += amount
+	end
+	if self:GetFreeSpace(player, category) < totalAmount then
+		return false
+	end
+
+	local items = inventory[category]
+	for itemId, amount in pairs(amounts) do
+		items[itemId] = (items[itemId] or 0) + amount
+	end
+	inventoryChangedEvent:Fire(player, category)
+	return true
+end
+
+function InventoryService:RemoveMany(player: Player, category: Category, amounts: { [string]: number }): boolean
+	local inventory = getInventory(player)
+	if inventory == nil or not isCategory(category) or not validateBatch(amounts) then
+		return false
+	end
+
+	local items = inventory[category]
+	for itemId, amount in pairs(amounts) do
+		if (items[itemId] or 0) < amount then
+			return false
+		end
+	end
+
+	for itemId, amount in pairs(amounts) do
+		local newCount = (items[itemId] or 0) - amount
+		items[itemId] = if newCount == 0 then nil else newCount
+	end
+	inventoryChangedEvent:Fire(player, category)
+	return true
+end
+
+function InventoryService:IncreaseCropCapacity(player: Player, amount: number): boolean
+	local inventory = getInventory(player)
+	if inventory == nil or not validAmount(amount) then
+		return false
+	end
+	if inventory.Capacity.Crops > 2 ^ 53 - 1 - amount then
+		return false
+	end
+	inventory.Capacity.Crops += amount
+	inventoryChangedEvent:Fire(player, "Crops")
 	return true
 end
 

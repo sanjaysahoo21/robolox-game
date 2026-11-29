@@ -32,7 +32,7 @@ Add a `docs/TEST-LOG.md` entry per phase: date, tester, device, result, issues.
 - [ ] Implements affect only tiles in my slot.
 
 ### Fishing
-- [ ] Early/late reel fails; token cannot be reused.
+- [ ] Catch before the timer or duplicate Catch requests are rejected.
 - [ ] Rarity distribution looks right after many casts.
 
 ### Mining
@@ -75,7 +75,7 @@ Add a `docs/TEST-LOG.md` entry per phase: date, tester, device, result, issues.
 | Fire remotes from far away | Rejected by range check |
 | Spam any remote 100×/s | Rate-limited, no error flood |
 | Send negative/huge/NaN/string amounts | Rejected |
-| Reel before bite / reuse token | Rejected |
+| Catch before timer / duplicate Catch request | Rejected |
 | Mine an already mined cell / out-of-range cell | Rejected |
 | Place overlapping or out-of-bounds pieces | Rejected |
 | Fake purchase receipt / replay purchase | No grant |

@@ -46,6 +46,7 @@ export type PlayerData = {
 	Farm: {
 		PlotsOwned: number,
 		Plots: { [string]: FarmPlotData },
+		CropCapacityUpgradeLevel: number,
 		WaterTank: {
 			Units: number,
 			UpdatedAt: number,
@@ -54,6 +55,11 @@ export type PlayerData = {
 	Fishing: {
 		Collection: { [string]: number | boolean },
 		Bait: ItemCounts,
+		Tub: ItemCounts,
+	},
+	Dairy: {
+		LastMilkedDay: { [string]: number },
+		OwnedCowCount: number,
 	},
 	Mining: {
 		DailyDiamondsFound: number,
@@ -93,7 +99,7 @@ export type PlayerData = {
 }
 
 local DataTemplate: PlayerData = {
-	Version = 2,
+	Version = 6,
 	Coins = Economy.StartingCoins,
 	Diamonds = Economy.StartingDiamonds,
 	CreatedAt = 0,
@@ -118,6 +124,7 @@ local DataTemplate: PlayerData = {
 	Farm = {
 		PlotsOwned = FarmConfig.StartingPlots,
 		Plots = {},
+		CropCapacityUpgradeLevel = 0,
 		WaterTank = {
 			Units = 0,
 			UpdatedAt = 0,
@@ -126,6 +133,11 @@ local DataTemplate: PlayerData = {
 	Fishing = {
 		Collection = {},
 		Bait = {},
+		Tub = {},
+	},
+	Dairy = {
+		LastMilkedDay = {},
+		OwnedCowCount = 0,
 	},
 	Mining = {
 		DailyDiamondsFound = 0,

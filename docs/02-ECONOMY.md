@@ -6,10 +6,12 @@ All numbers here are **starter values** for `src/shared/Config/`. Humans tune th
 
 | Currency | Earned by | Spent on | Notes |
 |---|---|---|---|
-| **Coins** | Selling crops, fish, ore at the Trading Post; quests; daily rewards | Seeds, plots, tools, castle pieces, upgrades | Soft currency. Cap `MaxCoins = 1e12` |
-| **Diamonds** | Bought with Robux; rare mining finds; achievements; daily streak | Speed-ups, extra plots, cosmetics, convenience | Premium. Cap `MaxDiamonds = 1e6`. Free income capped at about 3 per day |
+| **Coins** | Selling crops, fish, ore at the Trading Post; quests; daily rewards | Seeds, plots, tools, castle pieces, upgrades, dairy cows | Soft currency. Cap `MaxCoins = 1e12` |
+| **Diamonds** | Bought with Robux; rare mining finds; achievements; daily streak | Speed-ups, extra plots, cosmetics, convenience, dairy cows | Premium. Cap `MaxDiamonds = 1e6`. Free income capped at about 3 per day |
 | **Materials** | Mining (stone, iron, gold, gems), fishing (shells), farming (straw) | Castle pieces, tool upgrades | Stored in inventory, not sold at full value |
 | **XP** | All activities | Player level | Not spendable |
+
+New profiles start with **100 Coins and 10 Diamonds**. Existing saved balances are not changed.
 
 **Never** allow Diamonds to be converted into real money. Developers get real money only through Roblox's own payout program.
 
@@ -29,17 +31,17 @@ One harvest awards 100 XP, and the next-level threshold is `100 * currentLevel`.
 
 ## 3. Crops (`Config/Crops.luau`)
 
-| Crop | Unlock level | Seed cost | Grow time | Sell price | Notes |
-|---|---|---|---|---|---|
-| Radish | 1 | 5 | 2 min | 9 | Tutorial crop |
-| Wheat | 2 | 12 | 10 min | 25 | Straw drops |
-| Carrot | 3 | 30 | 45 min | 75 | |
-| Potato | 5 | 80 | 3 h | 220 | |
-| Tomato | 7 | 200 | 8 h | 560 | Pizza ingredient later |
-| Pumpkin | 10 | 500 | 14 h | 1,450 | |
-| Golden Melon | 14 | 1,500 | **24 h** | 4,800 | Daily-appointment crop |
+| Crop | Unlock level | Coin seed cost | Diamond seed cost | Grow time | Sell price | Notes |
+|---|---|---|---|---|---|---|
+| Radish | 1 | 5 | 1 | 2 min | 9 | Tutorial crop |
+| Wheat | 2 | 12 | 2 | 5 min | 25 | Straw drops |
+| Carrot | 3 | 30 | 3 | 8 min | 75 | |
+| Potato | 5 | 80 | 8 | 12 min | 220 | |
+| Tomato | 7 | 200 | 20 | 16 min | 560 | Pizza ingredient later |
+| Pumpkin | 10 | 500 | 50 | 22 min | 1,450 | |
+| Golden Melon | 14 | 1,500 | 150 | **30 min** | 4,800 | |
 
-Rules: growth starts only when the plot is planted **and** watered. Yield per plot = 1 to 3 (random weighted by tool tier). Sell price changes ±10% on a slow daily rotation (optional, Phase 8).
+Rules: growth starts only when the plot is planted **and** watered. All crop times are 2–30 minutes. Diamond seed prices use `max(1, ceil(CoinSeedCost / 10))`. Yield per plot = 1 to 3 (random weighted by tool tier). Sell price changes ±10% on a slow daily rotation (optional, Phase 8).
 
 ## 4. Fish (`Config/Fish.luau`)
 
@@ -51,7 +53,7 @@ Rules: growth starts only when the plot is planted **and** watered. Yield per pl
 | Epic | 4 | 500–1,200 | Golden Koi |
 | Legendary | 1 | 3,000+ | Moon Fish |
 
-Rod tier adjusts weights toward higher rarity. Bait adds a small bonus. A **collection log** gives a one-time reward per new species.
+Rod tier adjusts weights toward higher rarity. Bait adds a small bonus. The **collection log** tracks each discovered species and grants **25 XP** once for each new species.
 
 ## 5. Ores and materials (`Config/Ores.luau`)
 
@@ -107,6 +109,12 @@ Cosmetic variants (premium) have the **same beauty points** as the free version.
 | Auto-harvester helper | Game pass (see `monetization.md`) |
 
 Robux-to-Diamond packs are defined by humans in `Config/Products.luau` (placeholders only in code).
+
+Starter packs grant 50, 250, 600, and 1,500 Diamonds. Set each Developer Product ID in `src/shared/Config/Products.luau`; the Robux price is managed in Creator Dashboard and displayed by Roblox's purchase prompt.
+
+### Dairy cows
+
+A purchased cow costs 300 Coins or 5 Diamonds. The shared Dairy Yard has a 20-cow total limit, including its three public cows, leaving up to 17 purchased-cow spaces. The server rejects purchases before charging when the yard is full, regardless of the player's balance. Saved cows spawn when yard capacity is available.
 
 ## 10. Anti-inflation rules
 

@@ -15,7 +15,17 @@ Mirror every tag in `src/shared/Tags.luau`.
 | `TradingPost` | Model | — | TradingPostService |
 | `SellCounter` | Part inside TradingPost | — | Sell prompt |
 | `TractorSpawn` | Part inside a slot | `SlotId` | TractorService |
-| `FishingSpot` | Part at the water edge | `WaterType`, optional `Zone` | FishingService |
+| `FishMarket` | Part/Model with a prompt | — | Sell fish; falls back to `SellCounter` |
+| `FishingDock` | Model or BasePart | — | FishingWorldService creates seat and tub |
+| `FishingSeat` | Seat on the dock | — | FishingService |
+| `FishingWater` | Non-colliding BasePart at the pond surface | — | FishingWorldService ripples |
+| `FishingSpot` | Part at the water surface | `WaterType = "Lake"` | FishingService |
+| `FishingTub` | Model/Part near the dock seat | — | FishingService |
+| `FishingProp` | Static rod, bobber, or dock decoration Model/Part | — | FishingWorldService anchors parts |
+| `DairyYard` | Shared dairy-yard Model | — | DairyService |
+| `DairyCowBoundaries` | Folder containing the four cow-only boundary parts | — | DairyService |
+| `DairyCow` | Model in the shared Dairy Yard | Unique `CowId` string | DairyService |
+| `DairyCowShop` | Part in the dairy shed | — | DairyService |
 | `MineZone` | Part (volume) | `Layer`, `SizeX`, `SizeY`, `SizeZ`, `CellSize`, `Seed` | MiningService |
 | `MineEntrance` | Part | `ZoneId` | Return-to-surface |
 | `IslandSlot` | Model: one player's island | `SlotId` | IslandService |
@@ -27,6 +37,10 @@ Mirror every tag in `src/shared/Tags.luau`.
 | `QuestPoint` | Part (optional) | `QuestId` | Quest arrows |
 
 Attribute types: numbers and strings only. Slot IDs start at 1 and are contiguous.
+
+The shared Dairy Yard is placed beside the Seed Shop near `(-95, 16, 241)`, spans 90 by 76 studs (approximately X `[-140, -50]`, Z `[203, 279]`), and preserves its east-side player entrance. `Cow_Daisy`, `Cow_Bessie`, and `Cow_Clover` use the user's rigged Cow model moved from Farm Plot 10; its Behavior, Animate, and Sound scripts are preserved. Each cow has a stable `CowId`, the `DairyCow` tag, a `HumanoidRootPart` primary part, and a `DairyMilkingPrompt`. Roaming is bounded around each home point and pauses while milking. Four transparent parts in `DairyCowBoundaries` close the perimeter to cows, including across the player-accessible gate; DairyService assigns the cow-only collision group while leaving player collision unaffected.
+
+The shed contains a tagged `DairyCowShop` counter and a visible market sign. The prompt opens the coin/diamond purchase UI. The yard has a shared limit of 20 cows total, including the three public cows, so at most 17 purchased cows can occupy it. The server rejects purchases before charging when the yard is full, and the UI reports that the maximum yard limit has been reached. Saved purchased cows wait for open capacity before spawning. They are saved through `Dairy.OwnedCowCount` and can only be milked by their owner; public yard cows remain available to everyone. Prices, limits, and the purchased-cow roaming radius are defined in `Config/Dairy.luau`.
 
 ## 2. Model standards
 
@@ -61,7 +75,7 @@ Rules: never use copyrighted game assets from other games. Never upload content 
 ## 5. Human work lists
 
 ### Phase 2–5 world
-Countryside Island terrain, farm slots (one per max player), borewells, seed shop, Trading Post, tractor and implements, trailer, lake + docks, fishing props, hillside + cave entrances + mine zones, lighting, ambient sounds, crop/fish/ore icons.
+Countryside Island terrain, farm slots (one per max player), borewells, seed shop, Trading Post, dairy yard with three cows, tractor and implements, trailer, lake + docks, fishing props, hillside + cave entrances + mine zones, lighting, ambient sounds, crop/fish/ore icons.
 
 ### Phase 6–7
 Player island slots with foundations, kit pieces (start with 10, grow to 40+ before launch), docks, boats, World Map UI art, visit area.

@@ -6,6 +6,8 @@ Order matters: finish a phase's human prerequisites before its AI tasks.
 
 **Soft launch point:** after Phase 8. Town Island (Phase 9) ships as the first big update.
 
+**Testing policy:** finish the currently planned phases first, then run a consolidated full-game playtest before beginning another development cycle. Do not block the next planned phase on phase-by-phase playtests; required world/setup prerequisites still apply.
+
 ---
 
 ## Phase 1 — Foundation
@@ -41,39 +43,44 @@ Spec: `systems/farming.md`.
 
 ---
 
-## Phase 3 — Tractor, automation and Trading Post
-Spec: `systems/farming.md` (Tractor and automation), `systems/monetization.md` for premium helper rules.
-
-**Human prerequisites**
-- [H] Tractor model with `VehicleSeat`, **implement attachment points** (plow, seeder, sprayer, harvester), trailer model.
-- [H] **`TradingPost`** building with sell counter (tagged `SellCounter`).
+## Phase 3 — Trading Post and crop storage
+See [PHASE-3.md](./PHASE-3.md). The current implementation scope is crop selling and persisted crop-capacity upgrades. Tractor spawning, driving, implements, and automation are explicitly deferred and are not active gameplay features.
 
 | ID | Owner | Task | Acceptance |
 |---|---|---|---|
-| P3-01 | [AI] | `TractorService`: spawn/despawn per player, ownership, anti-fling checks | Only owner drives it |
-| P3-02 | [AI] | Implements: plow tills tiles driven over; seeder plants selected crop; sprayer waters; harvester harvests; each validated by server distance + state | Server rejects actions on non-owned/out-of-range plots |
-| P3-03 | [AI] | Tool tiers and automation unlocks via config (`Config/Tools.luau`) | Tier gates enforced |
-| P3-04 | [AI] | `TradingPostService`: sell crops, fish, ore; price table from config; optional overselling price dip | Totals correct, items removed, Coins added once |
-| P3-05 | [AI] | Trailer/backpack load flow: load harvest, drive to Trading Post, sell all | Capacity respected |
-| P3-06 | [AI] | Mobile tractor controls and simplified steering assist | Playable on phone |
-| P3-H1 | [H] | Playtest tractor feel, tune speeds; replace placeholder models | |
+| P3-01 | [AI] | Server-validated crop sales at the Trading Post | Correct configured prices; inventory removed once; Coins respect the cap |
+| P3-02 | [AI] | Persisted crop-storage upgrades | Three tiers add 30 slots each for 250/500/1,000 Coins |
+| P3-03 | [AI] | Simple, icon-first Trading Post UI | Crop icons, one-tap sell-all, and a secondary storage upgrade |
+| P3-04 | [AI] | Hide tractor and implement gameplay UI | Legacy saved fields remain preserved but are not exposed as active features |
+| P3-H1 | [H] | Playtest sales, upgrades, persistence, rejection cases, and mobile UI | Human verification pending |
 
 ---
 
 ## Phase 4 — Fishing Yard
-Spec: `systems/fishing.md`.
+Spec: `docs/fishing.md`.
 
 **Human prerequisites**
-- [H] Lake and docks on Countryside Island with **`FishingSpot`** parts (attribute `WaterType`), fishing rod model, bobber.
+- [H] Lake water tagged `FishingWater` and dock tagged `FishingDock`; the server creates a spot if no `FishingSpot` is tagged.
 
 | ID | Owner | Task | Acceptance |
 |---|---|---|---|
-| P4-01 | [AI] | `Config/Fish.luau` and rod tiers | Matches economy doc |
-| P4-02 | [AI] | `FishingService`: cast token, server-chosen bite time, reel window validation, weighted loot, collection log | Early/late/duplicate reel rejected |
-| P4-03 | [AI] | `FishingController`: cast input, bobber state, timing bar UI (mobile friendly) | |
-| P4-04 | [AI] | Collection log UI and first-catch rewards | |
-| P4-05 | [AI] | Selling fish at Trading Post (hook into P3-04) | |
-| P4-H1 | [H] | Playtest fun and pace; tune bite times and values | |
+| P4-01 | [AI] | Fish species, catch interval, tub capacity, weights, colors, and prices | Configured, server-side rolls |
+| P4-02 | [AI] | `FishingService`: seated catches, tub, and collection | Server validated; full tub pauses |
+| P4-03 | [AI] | `FishingController`: compact tub status and Collect | Touch-friendly |
+| P4-04 | [AI] | Species log and first-catch rewards | Discovered species persist; each new species grants 25 XP once |
+| P4-05 | [AI] | Sell fish at `FishMarket` (fallback: Trading Post counter) | Server range/value validation |
+| P4-H1 | [H] | Playtest after all planned phases are implemented | Deferred |
+
+## Dairy Farm — requested addition before Phase 5
+Spec: `docs/farming.md` section 10.
+
+| ID | Owner | Task | Acceptance |
+|---|---|---|---|
+| DF-01 | [AI] | Shared 20-minute visible day cycle and stable in-game day ID | Lighting reaches 06:00 dawn each cycle; servers agree on day ID |
+| DF-02 | [AI] | Three-cow Dairy Yard in the Countryside world | Tagged cow models have unique stable `CowId` values |
+| DF-03 | [AI] | Persisted per-player, per-cow milking with procedural character motion | One Milk per cow per day; interrupted motions do not consume the claim |
+| DF-04 | [AI] | Milk inventory icon and interaction feedback | Milk appears in Materials; duplicate same-day collection is rejected |
+| DF-H1 | [H] | Playtest after all planned phases are implemented | Deferred |
 
 ---
 

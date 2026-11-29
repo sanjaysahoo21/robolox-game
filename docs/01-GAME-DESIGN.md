@@ -44,8 +44,8 @@ Zones unlock one at a time so new players are never overwhelmed.
 
 | System | Summary | Spec |
 |---|---|---|
-| Farming | Private plots, tractor + implements, borewell water, 24h max growth | `systems/farming.md` |
-| Fishing | Cast, bite, reel mini-game, collection log | `systems/fishing.md` |
+| Farming | Private plots, hand tools, borewell water, 30 min max growth | `systems/farming.md` |
+| Fishing | Timed catch, catch animation, collection log | `systems/fishing.md` |
 | Mining | Block grid on the hillside, random regrowth, treasure | `systems/mining.md` |
 | Player Island | Castle ruin, modular kit, placement, saving | `systems/player-island.md` |
 | World Map | Top 10, leagues, visit towns, likes | `systems/world-map.md` |
@@ -73,7 +73,7 @@ Zones unlock one at a time so new players are never overwhelmed.
 
 - Mobile first. One thumb should reach every main action.
 - Maximum 2 taps to reach any frequent action.
-- Show timers as "ready in 2h 10m" and always show what to do next (soft quest arrow).
+- Show crop timers as `M:SS` and always show what to do next (soft quest arrow).
 - Never block a new player with a paywall or a pop-up in the first 10 minutes.
 - Short sessions are rewarded: something useful is always ready when the player returns.
 

@@ -8,6 +8,9 @@ Update after every task. Agent: tick `[x]`, add one line of notes. Humans: tick 
 | — | Islands: Countryside (farm, hillside, fishing), Player Island, Town Island (later) |
 | — | Private farm plots per player; travel by docks/boats within one place |
 | — | Trading Post temporary; becomes Farm Mill + Fish Market with Town Island |
+| 2026-11-29 | Phase 3 scope is crop selling and crop-storage upgrades only; tractor and automation work are deferred |
+| 2026-11-29 | Keep farming steps simple and icon-led; selling the harvest is one tap |
+| 2026-11-29 | Defer full-game playtesting until all planned phases are implemented; do not make phase-by-phase playtests a blocker for starting the next phase |
 
 ## Phase 1 — Foundation (`docs/PHASE-1.md`)
 - [ ] P1-H1 Human setup
@@ -26,15 +29,29 @@ Update after every task. Agent: tick `[x]`, add one line of notes. Humans: tick 
 - [x] P2-H1 Playtests T1–T7 passed (human-reported)
 - [ ] P2-H1 Development features (playtest pending)
 
-## Phase 3 — Tractor, automation, Trading Post
-- [ ] P3-H0 Tractor/implement/Trading Post models
-- [ ] P3-01 … P3-06
-- [ ] P3-H1 Playtest
+## Phase 3 — Trading Post and crop storage (tractor deferred)
+- [x] P3-H0 Trading Post and tagged SellCounter found in the Studio place
+- [x] P3-01 Crop selling service
+- [x] P3-02 Persisted crop-storage upgrades
+- [x] P3-03 Trading Post UI
+- [x] P3-04 Hide tractor/implement gameplay UI
+- [ ] P3-H1 Human playtest (pending; not verified)
 
 ## Phase 4 — Fishing Yard
-- [ ] P4-H0 Lake and props
-- [ ] P4-01 … P4-05
-- [ ] P4-H1 Playtest
+- [x] P4-H0 Tag the dock, generate and verify the pond, and save the place
+- [x] P4-01 Fish config and weighted species
+- [x] P4-02 Seated catch loop, tub, and server-validated collection
+- [x] P4-03 Fishing tub status and Collect UI
+- [x] P4-04 Species log and one-time first-catch rewards
+- [x] P4-05 Server-validated fish sales
+- [ ] P4-H1 Playtest (deferred until all planned phases are implemented)
+
+## Dairy Farm — requested addition before Phase 5
+- [x] DF-01 Shared 20-minute visible day cycle
+- [x] DF-02 Three-cow Dairy Yard
+- [x] DF-03 Persisted per-cow milking and procedural animation
+- [x] DF-04 Milk inventory icon and interaction feedback
+- [ ] DF-H1 Full playtest (containment and R15 motion checks passed; profile-backed inventory and persistence still need verification)
 
 ## Phase 5 — Hillside mining
 - [ ] P5-H0 Hillside and mine zones
@@ -68,6 +85,9 @@ Update after every task. Agent: tick `[x]`, add one line of notes. Humans: tick 
 
 ## Notes from agent sessions
 (Agent appends: date, task, what changed, open items "Needs human")
+- 2026-11-29 — Inventory icon-grid UI — Replaced item rows with two-column icon tiles grouped by category, retaining counts, capacities, the fishing log, tool details, and the Bicycle Ride/Walk action. Pinned Rojo build and whitespace checks pass. Needs human: sync and review the layout in Studio; gameplay testing remains deferred until all planned phases are implemented.
+- 2026-03-20 — Seated fishing implementation — Added server-authoritative timed catches, a persisted five-fish tub, collect-to-inventory UI, pond ripples/vegetation cleanup, and Fish Market sale UI/service. Rojo build and Luau diagnostics passed. An earlier Studio setup/save verification was reported, but a later inspection found no pond in the current Studio view; see the follow-up below. Dock descendants are anchored at runtime, and gameplay testing remains deferred until all planned phases are implemented.
+- 2026-03-20 — Fishing yard sync follow-up — The current Studio view does not show a pond, so the earlier P4-H0 saved-place claim is not verified. The source builds a pond at runtime when a tagged dock has no nearby tagged water. The Rojo plugin is disconnected and showing port 34872, while this checkout's Rojo server is on 34873. Needs follow-up: connect the plugin to this checkout, build and verify the yard in Studio, then save the place. Gameplay testing remains deferred until all planned phases are implemented.
 - 2026-03-20 — Phase 1 source implementation — Added the Rojo mapping and P1 source modules, including the vendored ProfileStore license. JSON and whitespace checks pass. Rojo/Luau tools are not available in PATH, so source sync and Studio playtests remain unverified. Needs human: verify/install Rojo, sync to the Countryside place, then run T1–T9.
 - 2026-11-28 — Countryside shoreline — Rounded and tapered the island terrain, adjusted coastal props, and restored the surrounding ocean. Saved to Team Create as version 24 (not published); Phase 2 systems remain incomplete.
 - 2026-11-28 — Phase 1/2 implementation playtest — Added the Phase 2 farm loop and fixed bootstrap loading; Rojo build and whitespace checks pass. Studio verified till → seed purchase → plant → water → grow → harvest (2 Radish, 100 XP, level 2), empty-tank rejection, and `/coins`, `/spend`, `/diamonds`, `/reset`. Radish stage models now scale relative to plot size; a Ready-stage close-up shows the red root clearly. DataStore API access is disabled, so persistence and rejoin tests remain unverified; a fresh play session also did not expose loaded profile data. Needs human: enable Studio Access to API Services and retest persistence, multi-player isolation, out-of-range/full-inventory cases, and phone UI. Clear tall grass from the farm tiles in the world for unobstructed crop visuals. Phases 1 and 2 are not complete.
@@ -78,3 +98,11 @@ Update after every task. Agent: tick `[x]`, add one line of notes. Humans: tick 
 - 2026-11-28 — Phase 1/2 human tests — Human reports all Phase 1 T1–T9 and Phase 2 T1–T7 tests passed, including the full-inventory harvest rejection (P2 T6). Implementation task checkboxes remain pending verification; completion tags have not been created.
 - 2026-11-28 — Development quality-of-life features — Added sprint controls, a live inventory viewer, a free bicycle with ride/walk toggle, and unlocked all plots and configured crops in every server while preserving private farm slots. Rojo build and whitespace checks pass. Needs human: sync/restart Studio and test desktop/mobile sprint, inventory updates and persistence, bicycle mounting/dismounting and respawn, and unlocked content.
 - 2026-11-28 — Rideable bicycle — Riding mounts the player in a VehicleSeat and uses server-owned physics for throttle/steering. Bicycle top speed is now 30 versus sprint speed 24. Studio playtest verified sitting, W/D movement and turning, farm prompt interaction while seated, Space and Inventory dismount, and bicycle cleanup. Needs human: test mobile controls and verify final visuals, collisions, and respawn behavior.
+- 2026-11-29 — Phase 3 non-tractor slice — Added server-validated crop sales, persisted three-tier crop-storage upgrades, Trading Post prompts/UI, and a full-inventory harvest hint; tractor and automation gameplay remain deferred. Rojo build and whitespace checks pass. Needs human: playtest sales, upgrades, persistence, rejection cases, and mobile UI in Studio.
+- 2026-11-29 — Farming UI simplification — Added visual crop/action and coin/gem icons, hid unavailable seed choices, and reduced the Trading Post to crop visuals plus one-tap sell-all; the optional bag upgrade is secondary. Needs human: review icon clarity and test on phone in Studio.
+- 2026-11-29 — Plant harvest timer — Added an icon-led billboard over planted crops showing `Water to start`, a server-synced `M:SS` countdown, and `Ready!`; timer text updates every second without rebuilding crop visuals. Needs human: verify timer placement, readability, and watering-to-ready timing in Studio.
+- 2026-11-29 — Currency, crop pacing, and UI polish — Added Diamond seed purchases, 10 starting Diamonds (new profiles only), 2–30 minute crop timings, four Robux Diamond pack definitions with safe receipt processing, compact side-anchored panels, and category icons for inventory rows. Starter Coins remain 100 and crop sale prices remain crop-specific. Rojo build and `git diff --check` pass. Developer Product IDs still need Creator Dashboard setup; gameplay testing is deferred until the planned phases are implemented, as requested.
+- 2026-11-29 — Fishing-yard interaction and pond grounding — Added the player-triggered BITE/reel sequence with procedural arm motion, hook-to-hand fish movement, and tub placement; bite input is enabled after the bobber cue. Grounded the existing pond, added a 36-stone shoreline, preserved lily pads during vegetation cleanup, and saved the tagged dock, seat, tub, pond, and fishing spot to Team Create (version 129). Gameplay, persistence, animation-feel, and mobile testing remain deferred until all planned phases are implemented.
+- 2026-11-29 — Fishing collection log — Added the persistent species log to Inventory and a one-time 25 XP reward for each newly discovered species. Existing `Fishing.Collection` data is sanitized and reused; no profile schema migration was needed. Failed reward grants remain retryable. Saved to Team Create (version 131). Gameplay testing remains deferred as requested.
+- 2026-11-29 — Dairy Farm cow integration — Moved the user-provided rigged cow from Farm Plot 10 into the Dairy Yard, preserved its Behavior, Animate, and Sound scripts, animations, and moo sounds, and cloned it for Daisy, Bessie, and Clover. Added stable IDs, DairyCow tags, and milking prompts; bounded roaming and pause while milking. Saved to Team Create (version 140). Gameplay testing remains deferred until all planned phases are complete.
+- 2026-11-29 — Dairy Yard stabilization — Corrected the shed to a centered gable, added cow-only containment walls, bounded cow roaming, and replaced the Motor6D-only milking pose with client-side procedural motion for AnimationConstraint rigs. Play mode confirmed moving R15 joint transforms, a successful Milk response after pressing E, and a cow stopping at the east wall; the default/player collision group remains pass-through. The profile reported unloaded after the interaction, so saved inventory and daily-claim state could not be independently verified and the test may have used Daisy's claim for today. Removed temporary animation helpers and saved Team Create version 144. Needs human: verify Milk in Inventory with a loaded profile and check the yard on-device.

@@ -1,45 +1,36 @@
-# System: Fishing Yard (Countryside Island)
+# Fishing Yard
 
-## 1. Concept
+## Player loop
 
-Relaxing, skill-light loop: cast → wait → reel at the right moment → collect fish → sell at the Trading Post (later Fish Market) or keep for the collection log.
+1. Walk to the dock and use the seat prompt. The server checks the player's rod, movement state, seat, water spot, and tub.
+2. The character sits and holds a fishing rod while the bobber and line appear in the pond.
+3. Fishing uses the timer only. When it finishes, a **Catch** button appears; tapping it starts the character's pull, handoff, and tub-placement animation.
+4. The server adds the fish to the tub only after the catch animation completes. The tub holds up to five fish, and the **Collect** option appears after a fish is placed.
+5. Use the tub prompt or the on-screen **Collect** button to move every fish in the tub into the Fish inventory. A full Fish inventory leaves the tub unchanged.
+6. At the Fish Market, use **Sell Fish** in the market panel to sell all priced fish for Coins. Until a separate market is tagged, the Trading Post counter is used.
 
-## 2. World requirements (human)
+## Server authority and data
 
-- Lake with docks. `FishingSpot` parts along the shore/docks (attribute `WaterType` = `Lake`, optional `Zone` for rarity bonus).
-- Rod model with an attachment for the line tip; a bobber model.
+- The server owns seat sessions, catch timing, Catch validation, weighted species selection, catch completion, tub capacity, collection, and sales.
+- Catch is only accepted for the active seated player after the timer completes. Leaving the seat cancels a pending catch; the fish is not awarded before the hook-to-hand-to-tub sequence finishes.
+- Fish are stored in `Fishing.Tub` until collected, then in `Inventory.Fish`. `Fishing.Collection` records caught species and `Stats.FishCaught` tracks catches.
+- The Inventory's Fishing Log lists discovered species. The first catch of each species grants 25 XP; later catches do not repeat the reward.
+- Fish inventory capacity is enforced by `InventoryService`. Selling removes inventory before crediting Coins and attempts to restore the fish if crediting fails.
+- Species, weights, colors, and sale prices live in `src/shared/Config/Fish.luau`.
 
-## 3. Flow and server authority
+## World setup
 
-1. **Cast**: client sends `RequestCast(spotId, power)`. Server validates: player near the spot, rod equipped, inventory has space, no active cast, cooldown. Server creates a **cast token** with `CastAt` and a **server-chosen bite time** (random 2–8 s, modified by rod and bait). Client only receives "cast OK".
-2. **Wait**: client shows the bobber. At the server's bite time the server fires `BiteStarted(token)`.
-3. **Reel**: client shows a timing bar and sends `RequestReel(token, inputTimeClientEstimate)`. Server accepts only if now is within the **reel window** (for example, bite time + 0.2 to + 1.5 s, widened by rod tier) and the token is unused. Early or late reels fail ("The fish got away").
-4. **Mini-game (optional second stage)** for Rare+ fish: a short timing bar. Result validated by the server using elapsed time ranges; never trust a "success" boolean from the client.
-5. **Loot**: server rolls rarity (weights from `Config/Fish.luau`, shifted by rod/bait/zone), then species and size. Adds to inventory or to the collection log. Tokens are single-use and expire after ~15 s.
+- Tag the dock Model or BasePart `FishingDock`. Its parts are anchored at runtime; a seat and five-fish tub are generated if absent.
+- If there is no nearby `FishingWater`, the service creates a `FishingPond` with a basin, water surface, shore stones, and lily pads, and tags the surface `FishingWater`. The water surface is aligned to sampled terrain height; the shoreline rocks are positioned with their bases at the terrain.
+- The water surface sits just above the sampled ground to remain visibly distinct from terrain, while shoreline rocks stay grounded. Pond decorations such as lily pads are excluded from vegetation cleanup.
+- Existing `FishingPond` water is also realigned during world setup. If parts of the shoreline have no terrain hit, the service warns and hides rocks at those points rather than leaving floating stones.
+- A nearby `FishingSpot` with `WaterType = "Lake"` is optional; the server creates an invisible spot if none exists. Keep the spot clear of grass and other props.
+- The water surface is non-colliding. Runtime ripples provide visual motion; they are not a physical wave simulation.
+- The placed fish school lives under `Workspace.Fish Folder`; its optional random spawner is disabled so the hand-arranged fish and their swim scripts stay in control. `Workspace.Fish Folder.Fish` is also cloned for the catch and tub visuals; those presentation clones are anchored and have their scripts disabled.
+- Optionally tag a separate market Model or BasePart `FishMarket`. Without one, the existing `SellCounter` is used.
 
-## 4. Rules
+The generated yard is created when `BuildYard` runs or when the server initializes a tagged dock. The current Studio source is synced and the pond, 36 grounded shoreline rocks, seat, tub, and fishing spot are saved in Team Create. Full gameplay and persistence testing remains deferred until all planned phases are implemented.
 
-- RNG is server-side only.
-- Rate limit casts and reels; reject token reuse.
-- Auto-fishing (convenience) is a game pass or tier: server simulates the cast and reel itself, with a longer cycle time. It never gives better odds than active play.
-- No fishing while driving the tractor or in another activity state.
-- Bait is consumed on cast. Bait types come from config.
+## Verification
 
-## 5. Data
-
-- `Inventory.Fish[fishId]` counts, `Fishing.Collection[fishId]` = best size or `true`, `Stats.FishCaught`.
-- First catch of a species gives a one-time reward (Coins, XP, sometimes materials).
-- Rare "event fish" (golden hour) are time-limited config entries with `StartsAt/EndsAt` (UTC).
-
-## 6. UI
-
-- Context button "Cast" near a spot (touch friendly).
-- Timing bar with a large target zone for mobile.
-- Collection log: grid of species with silhouettes until caught, rarity colors, best size.
-- Backpack-full message with a quick "Go sell" pointer.
-
-## 7. Acceptance
-
-- Cheating attempts (reeling before bite, reusing tokens, casting too fast) are rejected and logged.
-- Loot distribution over 10,000 simulated casts matches config weights within tolerance (script via MCP).
-- Works on touch and mouse; collection log persists.
+The source loop, timed Catch action, collection log, discovery reward, and sale path are implemented. Full gameplay, persistence, animation feel, and mobile playtests are intentionally deferred until the planned phases are complete.

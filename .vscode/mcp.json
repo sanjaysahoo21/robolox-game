@@ -1,10 +1,9 @@
 {
-	"servers": {
-		"my-mcp-server-7b514495": {
-			"type": "stdio",
-			"command": "Enter",
-			"args": []
-		}
-	},
-	"inputs": []
+  "servers": {
+    "Roblox_Studio": {
+      "type": "stdio",
+      "command": "cmd.exe",
+      "args": ["/c", "cd /d %LOCALAPPDATA%\\Roblox && .\\mcp.bat"]
+    }
+  }
 }

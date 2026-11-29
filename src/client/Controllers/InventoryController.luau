@@ -5,13 +5,21 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local SharedNet = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Net"))
+local FishConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Fish"))
+local IconFactory = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("IconFactory"))
 local player = Players.LocalPlayer
 
 type CountMap = { [string]: number }
+type ToolCounts = {
+	Pickaxe: number,
+	Rod: number,
+	Bicycle: number,
+}
 type InventorySnapshot = {
 	Crops: CountMap,
 	Seeds: CountMap,
 	Fish: CountMap,
+	FishingCollection: { [string]: boolean },
 	Ore: CountMap,
 	Materials: CountMap,
 	Capacity: {
@@ -19,13 +27,7 @@ type InventorySnapshot = {
 		Fish: number,
 		Ore: number,
 	},
-	Tools: {
-		Pickaxe: number,
-		Rod: number,
-		Tractor: number,
-		Bicycle: number,
-		Implements: CountMap,
-	},
+	Tools: ToolCounts,
 }
 
 local InventoryController = {}
@@ -36,8 +38,20 @@ local bicycleRemote = SharedNet.GetRemoteEvent("RequestRideBicycle")
 local snapshot: InventorySnapshot? = nil
 local panel: Frame? = nil
 local itemList: ScrollingFrame? = nil
-local listLayout: UIListLayout? = nil
+local sectionLayout: UIListLayout? = nil
 local gui: ScreenGui? = nil
+local GRID_COLUMNS = 2
+local GRID_TILE_HEIGHT = 82
+local GRID_GAP = 8
+local cropColors: { [string]: Color3 } = {
+	Radish = Color3.fromRGB(221, 78, 82),
+	Wheat = Color3.fromRGB(224, 180, 78),
+	Carrot = Color3.fromRGB(235, 134, 57),
+	Potato = Color3.fromRGB(154, 111, 73),
+	Tomato = Color3.fromRGB(207, 63, 54),
+	Pumpkin = Color3.fromRGB(223, 126, 48),
+	GoldenMelon = Color3.fromRGB(234, 194, 66),
+}
 
 local function countItems(items: CountMap): number
 	local total = 0
@@ -75,6 +89,20 @@ local function parseCountMap(value: any): CountMap?
 	return parsed
 end
 
+local function parseCollection(value: any): { [string]: boolean }?
+	if typeof(value) ~= "table" then
+		return nil
+	end
+	local parsed: { [string]: boolean } = {}
+	for fishId, discovered in pairs(value) do
+		if typeof(fishId) ~= "string" or typeof(discovered) ~= "boolean" then
+			return nil
+		end
+		parsed[fishId] = discovered
+	end
+	return parsed
+end
+
 local function parseSnapshot(value: any): InventorySnapshot?
 	if typeof(value) ~= "table" or typeof(value.Capacity) ~= "table" or typeof(value.Tools) ~= "table" then
 		return nil
@@ -82,12 +110,18 @@ local function parseSnapshot(value: any): InventorySnapshot?
 	local crops = parseCountMap(value.Crops)
 	local seeds = parseCountMap(value.Seeds)
 	local fish = parseCountMap(value.Fish)
+	local fishingCollection = parseCollection(value.FishingCollection)
 	local ore = parseCountMap(value.Ore)
 	local materials = parseCountMap(value.Materials)
-	local implements = parseCountMap(value.Tools.Implements)
 	local capacity = value.Capacity
 	local tools = value.Tools
-	if crops == nil or seeds == nil or fish == nil or ore == nil or materials == nil or implements == nil then
+	if crops == nil
+		or seeds == nil
+		or fish == nil
+		or fishingCollection == nil
+		or ore == nil
+		or materials == nil
+	then
 		return nil
 	end
 
@@ -96,7 +130,6 @@ local function parseSnapshot(value: any): InventorySnapshot?
 		or not isNonNegativeInteger(capacity.Ore)
 		or not isNonNegativeInteger(tools.Pickaxe)
 		or not isNonNegativeInteger(tools.Rod)
-		or not isNonNegativeInteger(tools.Tractor)
 		or not isNonNegativeInteger(tools.Bicycle)
 	then
 		return nil
@@ -106,6 +139,7 @@ local function parseSnapshot(value: any): InventorySnapshot?
 		Crops = crops,
 		Seeds = seeds,
 		Fish = fish,
+		FishingCollection = fishingCollection,
 		Ore = ore,
 		Materials = materials,
 		Capacity = {
@@ -116,37 +150,137 @@ local function parseSnapshot(value: any): InventorySnapshot?
 		Tools = {
 			Pickaxe = tools.Pickaxe,
 			Rod = tools.Rod,
-			Tractor = tools.Tractor,
 			Bicycle = tools.Bicycle,
-			Implements = implements,
 		},
 	}
 end
 
-local function addRow(text: string, isHeader: boolean)
-	if itemList == nil then
-		return
-	end
+local function createGridSection(title: string): (Frame, Frame)
+	assert(itemList ~= nil, "Inventory grid is not initialized")
 
-	local row = Instance.new("TextLabel")
-	row.Name = if isHeader then "SectionHeader" else "InventoryItem"
-	row.Size = UDim2.new(1, -8, 0, if isHeader then 30 else 26)
-	row.BackgroundTransparency = 1
-	row.Font = if isHeader then Enum.Font.GothamBold else Enum.Font.Gotham
-	row.Text = text
-	row.TextColor3 = if isHeader then Color3.fromRGB(255, 227, 159) else Color3.fromRGB(245, 245, 236)
-	row.TextSize = if isHeader then 16 else 14
-	row.TextXAlignment = Enum.TextXAlignment.Left
-	row.TextTruncate = Enum.TextTruncate.AtEnd
-	row.Parent = itemList
+	local section = Instance.new("Frame")
+	section.Name = "InventorySection"
+	section.Size = UDim2.new(1, -8, 0, 0)
+	section.BackgroundTransparency = 1
+	section.LayoutOrder = #itemList:GetChildren()
+	section.Parent = itemList
+
+	local header = Instance.new("TextLabel")
+	header.Name = "SectionHeader"
+	header.Size = UDim2.new(1, -8, 0, 24)
+	header.BackgroundTransparency = 1
+	header.Font = Enum.Font.GothamBold
+	header.Text = title
+	header.TextColor3 = Color3.fromRGB(255, 227, 159)
+	header.TextSize = 13
+	header.TextXAlignment = Enum.TextXAlignment.Left
+	header.TextTruncate = Enum.TextTruncate.AtEnd
+	header.Parent = section
+
+	local grid = Instance.new("Frame")
+	grid.Name = "ItemGrid"
+	grid.Position = UDim2.new(0, 4, 0, 30)
+	grid.Size = UDim2.new(1, -8, 0, 0)
+	grid.BackgroundTransparency = 1
+	grid.Parent = section
+
+	local layout = Instance.new("UIGridLayout")
+	layout.Name = "GridLayout"
+	layout.CellSize = UDim2.new(1 / GRID_COLUMNS, -8, 0, GRID_TILE_HEIGHT)
+	layout.CellPadding = UDim2.fromOffset(GRID_GAP, GRID_GAP)
+	layout.FillDirectionMaxCells = GRID_COLUMNS
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = grid
+
+	return section, grid
 end
 
-local function addSection(title: string, items: CountMap, capacity: number?)
+local function addTile(
+	grid: Frame,
+	iconKind: string,
+	title: string,
+	detail: string,
+	order: number,
+	accent: Color3?,
+	onActivated: (() -> ())?
+)
+	local tile: GuiObject
+	if onActivated ~= nil then
+		local button = Instance.new("TextButton")
+		button.Name = "ItemTile"
+		button.Text = ""
+		button.AutoButtonColor = true
+		button.Activated:Connect(onActivated)
+		tile = button
+	else
+		local frame = Instance.new("Frame")
+		frame.Name = "ItemTile"
+		tile = frame
+	end
+
+	tile.LayoutOrder = order
+	tile.BackgroundColor3 = if onActivated ~= nil
+		then Color3.fromRGB(63, 117, 75)
+		else Color3.fromRGB(49, 88, 66)
+	tile.BorderSizePixel = 0
+	tile.Parent = grid
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 11)
+	corner.Parent = tile
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = accent or Color3.fromRGB(126, 158, 111)
+	stroke.Thickness = 1
+	stroke.Transparency = 0.72
+	stroke.Parent = tile
+
+	local icon = IconFactory.Create(tile, iconKind, 34, accent)
+	icon.AnchorPoint = Vector2.new(0.5, 0)
+	icon.Position = UDim2.new(0.5, 0, 0, 5)
+
+	local nameLabel = Instance.new("TextLabel")
+	nameLabel.Name = "ItemName"
+	nameLabel.Position = UDim2.new(0, 4, 0, 42)
+	nameLabel.Size = UDim2.new(1, -8, 0, 18)
+	nameLabel.BackgroundTransparency = 1
+	nameLabel.Font = Enum.Font.GothamSemibold
+	nameLabel.Text = title
+	nameLabel.TextColor3 = Color3.fromRGB(249, 246, 232)
+	nameLabel.TextSize = 11
+	nameLabel.TextTruncate = Enum.TextTruncate.AtEnd
+	nameLabel.TextXAlignment = Enum.TextXAlignment.Center
+	nameLabel.Parent = tile
+
+	local detailLabel = Instance.new("TextLabel")
+	detailLabel.Name = "ItemDetail"
+	detailLabel.Position = UDim2.new(0, 4, 0, 61)
+	detailLabel.Size = UDim2.new(1, -8, 0, 15)
+	detailLabel.BackgroundTransparency = 1
+	detailLabel.Font = Enum.Font.Gotham
+	detailLabel.Text = detail
+	detailLabel.TextColor3 = if onActivated ~= nil
+		then Color3.fromRGB(226, 239, 195)
+		else Color3.fromRGB(219, 225, 203)
+	detailLabel.TextSize = 10
+	detailLabel.TextTruncate = Enum.TextTruncate.AtEnd
+	detailLabel.TextXAlignment = Enum.TextXAlignment.Center
+	detailLabel.Parent = tile
+end
+
+local function finishGridSection(section: Frame, grid: Frame, tileCount: number)
+	local rows = math.max(1, math.ceil(tileCount / GRID_COLUMNS))
+	local gridHeight = rows * GRID_TILE_HEIGHT + (rows - 1) * GRID_GAP
+	grid.Size = UDim2.new(1, -8, 0, gridHeight)
+	section.Size = UDim2.new(1, -8, 0, 34 + gridHeight)
+end
+
+local function addCountSection(title: string, items: CountMap, capacity: number?, iconKind: string)
 	local heading = title
 	if capacity ~= nil then
 		heading = string.format("%s  (%d / %d)", title, countItems(items), capacity)
 	end
-	addRow(heading, true)
+	local section, grid = createGridSection(heading)
 
 	local itemIds: { string } = {}
 	for itemId in pairs(items) do
@@ -155,50 +289,85 @@ local function addSection(title: string, items: CountMap, capacity: number?)
 	table.sort(itemIds)
 
 	if #itemIds == 0 then
-		addRow("  Empty", false)
-		return
-	end
-	for _, itemId in ipairs(itemIds) do
-		addRow(string.format("  %s  x %d", itemId, items[itemId]), false)
-	end
-end
-
-local function addToolRow(text: string)
-	addRow(text, false)
-end
-
-local function addBicycleButton()
-	if itemList == nil then
+		addTile(grid, iconKind, "Empty", "EMPTY", 1, nil, nil)
+		finishGridSection(section, grid, 1)
 		return
 	end
 
-	local riding = player:GetAttribute("RidingBicycle") == true
-	local button = Instance.new("TextButton")
-	button.Name = "BicycleToggle"
-	button.Size = UDim2.new(1, -8, 0, 42)
-	button.BackgroundColor3 = Color3.fromRGB(70, 145, 92)
-	button.BorderSizePixel = 0
-	button.Font = Enum.Font.GothamBold
-	button.Text = if riding then "Walk (dismount bicycle)" else "Ride bicycle"
-	button.TextColor3 = Color3.fromRGB(255, 255, 255)
-	button.TextSize = 14
-	button.Parent = itemList
-
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 10)
-	corner.Parent = button
-
-	button.Activated:Connect(function()
-		bicycleRemote:FireServer(not riding)
-	end)
+	for order, itemId in ipairs(itemIds) do
+		local accent = if iconKind == "Crop" then cropColors[itemId] else nil
+		if iconKind == "Fish" then
+			local definition = FishConfig.Species[itemId]
+			if definition ~= nil then
+				accent = definition.Color
+			end
+		end
+		local itemIconKind = if iconKind == "Material" and itemId == "Milk" then "Milk" else iconKind
+		addTile(grid, itemIconKind, itemId, string.format("x %d", items[itemId]), order, accent, nil)
+	end
+	finishGridSection(section, grid, #itemIds)
 end
 
-local function clearRows()
+local function addCollectionLog(collection: { [string]: boolean })
+	local speciesIds: { string } = {}
+	local discoveredCount = 0
+	for fishId in pairs(FishConfig.Species) do
+		table.insert(speciesIds, fishId)
+		if collection[fishId] == true then
+			discoveredCount += 1
+		end
+	end
+	table.sort(speciesIds)
+
+	local section, grid = createGridSection(
+		string.format("Fishing Log  (%d / %d)", discoveredCount, #speciesIds)
+	)
+	for order, fishId in ipairs(speciesIds) do
+		local definition = FishConfig.Species[fishId]
+		local isDiscovered = collection[fishId] == true
+		addTile(
+			grid,
+			"Fish",
+			if isDiscovered then fishId else "Undiscovered",
+			if isDiscovered then "FOUND" else "LOCKED",
+			order,
+			if isDiscovered and definition ~= nil then definition.Color else nil,
+			nil
+		)
+	end
+	finishGridSection(section, grid, #speciesIds)
+end
+
+local function addToolsSection(tools: ToolCounts)
+	local section, grid = createGridSection("Tools")
+	addTile(grid, "Pickaxe", "Pickaxe", string.format("x %d", tools.Pickaxe), 1, nil, nil)
+	addTile(grid, "Rod", "Fishing Rod", string.format("x %d", tools.Rod), 2, nil, nil)
+
+	if tools.Bicycle > 0 then
+		local riding = player:GetAttribute("RidingBicycle") == true
+		addTile(
+			grid,
+			"Bicycle",
+			"Bicycle",
+			if riding then "WALK" else "RIDE",
+			3,
+			nil,
+			function()
+				bicycleRemote:FireServer(not riding)
+			end
+		)
+	else
+		addTile(grid, "Bicycle", "Bicycle", "NOT OWNED", 3, nil, nil)
+	end
+	finishGridSection(section, grid, 3)
+end
+
+local function clearSections()
 	if itemList == nil then
 		return
 	end
 	for _, child in itemList:GetChildren() do
-		if child ~= listLayout then
+		if child ~= sectionLayout then
 			child:Destroy()
 		end
 	end
@@ -208,34 +377,25 @@ local function render()
 	if itemList == nil then
 		return
 	end
-	clearRows()
+	clearSections()
 
 	if snapshot == nil then
-		addRow("Inventory", true)
-		addRow("Loading inventory...", false)
+		local section, grid = createGridSection("Inventory")
+		addTile(grid, "Backpack", "Loading inventory", "PLEASE WAIT", 1, nil, nil)
+		finishGridSection(section, grid, 1)
 		return
 	end
 
-	addSection("Harvested Crops", snapshot.Crops, snapshot.Capacity.Crops)
-	addSection("Seeds", snapshot.Seeds, nil)
-	addSection("Fish", snapshot.Fish, snapshot.Capacity.Fish)
-	addSection("Ore", snapshot.Ore, snapshot.Capacity.Ore)
-	addSection("Materials", snapshot.Materials, nil)
+	addCountSection("Harvested Crops", snapshot.Crops, snapshot.Capacity.Crops, "Crop")
+	addCountSection("Seeds", snapshot.Seeds, nil, "Seed")
+	addCountSection("Fish", snapshot.Fish, snapshot.Capacity.Fish, "Fish")
+	addCollectionLog(snapshot.FishingCollection)
+	addCountSection("Ore", snapshot.Ore, snapshot.Capacity.Ore, "Ore")
+	addCountSection("Materials", snapshot.Materials, nil, "Material")
+	addToolsSection(snapshot.Tools)
 
-	addRow("Tools", true)
-	addToolRow(string.format("  Pickaxe  x %d", snapshot.Tools.Pickaxe))
-	addToolRow(string.format("  Fishing Rod  x %d", snapshot.Tools.Rod))
-	addToolRow(string.format("  Tractor  x %d", snapshot.Tools.Tractor))
-	if snapshot.Tools.Bicycle > 0 then
-		addToolRow("  Bicycle - Owned")
-		addBicycleButton()
-	else
-		addToolRow("  Bicycle - Not owned")
-	end
-	addSection("Implements", snapshot.Tools.Implements, nil)
-
-	if listLayout ~= nil then
-		itemList.CanvasSize = UDim2.new(0, 0, 0, listLayout.AbsoluteContentSize.Y + 12)
+	if sectionLayout ~= nil then
+		itemList.CanvasSize = UDim2.new(0, 0, 0, sectionLayout.AbsoluteContentSize.Y + 12)
 	end
 end
 
@@ -262,27 +422,27 @@ function InventoryController.Init()
 	gui.DisplayOrder = 30
 	gui.Parent = playerGui
 
-	local openButton = Instance.new("TextButton")
+	local openButton = Instance.new("ImageButton")
 	openButton.Name = "OpenInventory"
 	openButton.AnchorPoint = Vector2.new(1, 0)
 	openButton.Position = UDim2.new(0.98, 0, 0.035, 0)
-	openButton.Size = UDim2.fromOffset(132, 42)
+	openButton.Size = UDim2.fromOffset(44, 44)
 	openButton.BackgroundColor3 = Color3.fromRGB(65, 106, 79)
 	openButton.BorderSizePixel = 0
-	openButton.Font = Enum.Font.GothamBold
-	openButton.Text = "Inventory"
-	openButton.TextColor3 = Color3.fromRGB(255, 255, 255)
-	openButton.TextSize = 16
+	openButton.Image = ""
 	openButton.Parent = gui
+	local openIcon = IconFactory.Create(openButton, "Backpack", 32)
+	openIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+	openIcon.Position = UDim2.fromScale(0.5, 0.5)
 	local buttonCorner = Instance.new("UICorner")
 	buttonCorner.CornerRadius = UDim.new(0, 12)
 	buttonCorner.Parent = openButton
 
 	local card = Instance.new("Frame")
 	card.Name = "InventoryPanel"
-	card.AnchorPoint = Vector2.new(0.5, 0.5)
-	card.Position = UDim2.fromScale(0.5, 0.52)
-	card.Size = UDim2.new(0.9, 0, 0.84, 0)
+	card.AnchorPoint = Vector2.new(0, 0.5)
+	card.Position = UDim2.new(0.02, 0, 0.52, 0)
+	card.Size = UDim2.new(0.36, 0, 0.7, 0)
 	card.BackgroundColor3 = Color3.fromRGB(38, 76, 57)
 	card.BorderSizePixel = 0
 	card.Visible = false
@@ -290,8 +450,8 @@ function InventoryController.Init()
 	panel = card
 
 	local sizeConstraint = Instance.new("UISizeConstraint")
-	sizeConstraint.MinSize = Vector2.new(270, 285)
-	sizeConstraint.MaxSize = Vector2.new(520, 620)
+	sizeConstraint.MinSize = Vector2.new(260, 300)
+	sizeConstraint.MaxSize = Vector2.new(380, 480)
 	sizeConstraint.Parent = card
 	local cardCorner = Instance.new("UICorner")
 	cardCorner.CornerRadius = UDim.new(0, 18)
@@ -299,27 +459,27 @@ function InventoryController.Init()
 
 	local title = Instance.new("TextLabel")
 	title.Name = "Title"
-	title.Position = UDim2.new(0, 16, 0, 12)
-	title.Size = UDim2.new(1, -80, 0, 32)
+	title.Position = UDim2.new(0, 12, 0, 8)
+	title.Size = UDim2.new(1, -64, 0, 28)
 	title.BackgroundTransparency = 1
 	title.Font = Enum.Font.GothamBold
 	title.Text = "Inventory"
 	title.TextColor3 = Color3.fromRGB(255, 246, 221)
-	title.TextSize = 21
+	title.TextSize = 18
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.Parent = card
 
 	local closeButton = Instance.new("TextButton")
 	closeButton.Name = "CloseInventory"
 	closeButton.AnchorPoint = Vector2.new(1, 0)
-	closeButton.Position = UDim2.new(1, -12, 0, 10)
-	closeButton.Size = UDim2.fromOffset(40, 40)
+	closeButton.Position = UDim2.new(1, -8, 0, 8)
+	closeButton.Size = UDim2.fromOffset(32, 32)
 	closeButton.BackgroundColor3 = Color3.fromRGB(183, 91, 70)
 	closeButton.BorderSizePixel = 0
 	closeButton.Font = Enum.Font.GothamBold
 	closeButton.Text = "X"
 	closeButton.TextColor3 = Color3.new(1, 1, 1)
-	closeButton.TextSize = 16
+	closeButton.TextSize = 14
 	closeButton.Parent = card
 	local closeCorner = Instance.new("UICorner")
 	closeCorner.CornerRadius = UDim.new(0, 12)
@@ -327,8 +487,8 @@ function InventoryController.Init()
 
 	local list = Instance.new("ScrollingFrame")
 	list.Name = "Items"
-	list.Position = UDim2.new(0, 12, 0, 58)
-	list.Size = UDim2.new(1, -24, 1, -70)
+	list.Position = UDim2.new(0, 10, 0, 46)
+	list.Size = UDim2.new(1, -20, 1, -56)
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
 	list.ScrollBarThickness = 5
@@ -336,12 +496,13 @@ function InventoryController.Init()
 	list.Parent = card
 	itemList = list
 
-	listLayout = Instance.new("UIListLayout")
-	listLayout.Padding = UDim.new(0, 4)
-	listLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	listLayout.Parent = list
-	listLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-		list.CanvasSize = UDim2.new(0, 0, 0, listLayout.AbsoluteContentSize.Y + 12)
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, GRID_GAP)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = list
+	sectionLayout = layout
+	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+		list.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 12)
 	end)
 
 	openButton.Activated:Connect(function()

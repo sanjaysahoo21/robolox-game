@@ -33,6 +33,7 @@ local warnedMissingTags: { [string]: boolean } = {}
 
 type CropConfig = {
 	SeedCost: number,
+	DiamondSeedCost: number,
 	GrowTime: number,
 	SellPrice: number,
 	MinYield: number,
@@ -320,11 +321,11 @@ local function handleHarvest(player: Player, plotIndex: number)
 
 	local amount = math.random(cropConfig.MinYield, cropConfig.MaxYield)
 	if InventoryService:GetFreeSpace(player, "Crops") < amount then
-		respond(player, "Harvest", false, "Your crop inventory is full.", plotIndex)
+		respond(player, "Harvest", false, "Your crop inventory is full. Sell crops at the Trading Post to make room.", plotIndex)
 		return
 	end
 	if not InventoryService:Add(player, "Crops", cropId, amount) then
-		respond(player, "Harvest", false, "Your crop inventory is full.", plotIndex)
+		respond(player, "Harvest", false, "Your crop inventory is full. Sell crops at the Trading Post to make room.", plotIndex)
 		return
 	end
 
@@ -374,7 +375,7 @@ local function isNearSeedShop(player: Player): boolean
 	return false
 end
 
-local function handleBuySeeds(player: Player, cropId: string)
+local function handleBuySeeds(player: Player, cropId: string, currencyName: string)
 	local data = DataService:GetData(player)
 	local cropConfig = getCropConfig(cropId)
 	if data == nil or cropConfig == nil then
@@ -389,13 +390,27 @@ local function handleBuySeeds(player: Player, cropId: string)
 		respond(player, "BuySeeds", false, "Reach the required level to unlock this seed.", nil)
 		return
 	end
-	if not CurrencyService:TrySpendCoins(player, cropConfig.SeedCost, "Seed Shop " .. cropId) then
-		respond(player, "BuySeeds", false, "You do not have enough Coins.", nil)
+	local cost = if currencyName == "Diamonds" then cropConfig.DiamondSeedCost else cropConfig.SeedCost
+	local reason = string.format("Seed Shop %s (%s)", cropId, currencyName)
+	local spent = if currencyName == "Diamonds"
+		then CurrencyService:TrySpendDiamonds(player, cost, reason)
+		else CurrencyService:TrySpendCoins(player, cost, reason)
+	if not spent then
+		local currencyLabel = if currencyName == "Diamonds" then "Diamonds" else "Coins"
+		respond(player, "BuySeeds", false, "You do not have enough " .. currencyLabel .. ".", nil)
 		return
 	end
 	if not InventoryService:Add(player, "Seeds", cropId, 1) then
-		CurrencyService:AddCoins(player, cropConfig.SeedCost, "Refund failed seed purchase")
-		respond(player, "BuySeeds", false, "The seed could not be stored. Coins were refunded.", nil)
+		local refunded = if currencyName == "Diamonds"
+			then CurrencyService:AddDiamonds(player, cost, "Refund failed seed purchase")
+			else CurrencyService:AddCoins(player, cost, "Refund failed seed purchase")
+		if not refunded then
+			warn(string.format("[FarmService] Could not refund failed %s seed purchase for %d", currencyName, player.UserId))
+		end
+		local message = if refunded
+			then "The seed could not be stored. Your currency was refunded."
+			else "The seed could not be stored and the refund failed. Please contact support."
+		respond(player, "BuySeeds", false, message, nil)
 		return
 	end
 
@@ -520,11 +535,13 @@ function FarmService.Init()
 	Net.OnServerEvent("RequestPump", handlePump, {
 		ValidateArguments = noArguments,
 	})
-	Net.OnServerEvent("RequestBuySeeds", function(player, cropId)
-		handleBuySeeds(player, cropId)
+	Net.OnServerEvent("RequestBuySeeds", function(player, cropId, currencyName)
+		handleBuySeeds(player, cropId, currencyName)
 	end, {
-		ValidateArguments = function(_player, cropId)
-			return typeof(cropId) == "string" and getCropConfig(cropId) ~= nil
+		ValidateArguments = function(_player, cropId, currencyName)
+			return typeof(cropId) == "string"
+				and getCropConfig(cropId) ~= nil
+				and (currencyName == "Coins" or currencyName == "Diamonds")
 		end,
 	})
 end

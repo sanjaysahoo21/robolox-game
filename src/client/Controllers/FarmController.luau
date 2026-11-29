@@ -10,9 +10,11 @@ local Crops = require(Shared:WaitForChild("Config"):WaitForChild("Crops"))
 local FarmConfig = require(Shared:WaitForChild("Config"):WaitForChild("Farm"))
 local Levels = require(Shared:WaitForChild("Config"):WaitForChild("Levels"))
 local Water = require(Shared:WaitForChild("Config"):WaitForChild("Water"))
+local Format = require(Shared:WaitForChild("Format"))
 local Growth = require(Shared:WaitForChild("Farm"):WaitForChild("Growth"))
 local Tags = require(Shared:WaitForChild("Tags"))
 local SharedNet = require(Shared:WaitForChild("Net"))
+local IconFactory = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("IconFactory"))
 
 local player = Players.LocalPlayer
 local FarmController = {}
@@ -34,6 +36,11 @@ type Visual = {
 	Signature: string,
 	Model: Model,
 }
+type PlantTimer = {
+	Gui: BillboardGui,
+	Label: TextLabel,
+	Plot: BasePart,
+}
 
 local snapshot: any = nil
 local activeView: View = "Closed"
@@ -48,6 +55,16 @@ local statusLabel: TextLabel? = nil
 local actionList: ScrollingFrame? = nil
 local connectedPrompts: { [ProximityPrompt]: boolean } = {}
 local visuals: { [number]: Visual } = {}
+local plantTimers: { [number]: PlantTimer } = {}
+local cropColors: { [string]: Color3 } = {
+	Radish = Color3.fromRGB(221, 78, 82),
+	Wheat = Color3.fromRGB(224, 180, 78),
+	Carrot = Color3.fromRGB(235, 134, 57),
+	Potato = Color3.fromRGB(154, 111, 73),
+	Tomato = Color3.fromRGB(207, 63, 54),
+	Pumpkin = Color3.fromRGB(223, 126, 48),
+	GoldenMelon = Color3.fromRGB(234, 194, 66),
+}
 
 local function closeMenu()
 	activeView = "Closed"
@@ -63,27 +80,25 @@ local function clearButtons()
 		return
 	end
 	for _, child in actionList:GetChildren() do
-		if child:IsA("TextButton") then
+		if child:IsA("TextButton") or child.Name == "SeedPurchaseRow" then
 			child:Destroy()
 		end
 	end
 	actionList.CanvasPosition = Vector2.zero
 end
 
-local function makeButton(text: string, enabled: boolean, callback: (() -> ())?)
+local function makeButton(text: string, enabled: boolean, callback: (() -> ())?, iconKind: string?, iconColor: Color3?)
 	if actionList == nil then
 		return
 	end
 	local button = Instance.new("TextButton")
 	button.Name = "FarmAction"
-	button.Size = UDim2.new(1, -8, 0, 48)
+	button.Size = UDim2.new(1, -8, 0, 42)
 	button.BackgroundColor3 = if enabled then Color3.fromRGB(70, 145, 92) else Color3.fromRGB(79, 91, 83)
 	button.BorderSizePixel = 0
-	button.Font = Enum.Font.GothamBold
 	button.Text = text
+	button.TextTransparency = 1
 	button.TextColor3 = Color3.fromRGB(255, 255, 255)
-	button.TextSize = 16
-	button.TextWrapped = true
 	button.Active = enabled
 	button.AutoButtonColor = enabled
 	button.Parent = actionList
@@ -92,9 +107,107 @@ local function makeButton(text: string, enabled: boolean, callback: (() -> ())?)
 	corner.CornerRadius = UDim.new(0, 12)
 	corner.Parent = button
 
+	local textLabel = Instance.new("TextLabel")
+	textLabel.Name = "ActionLabel"
+	textLabel.Position = if iconKind ~= nil then UDim2.new(0, 42, 0, 0) else UDim2.new(0, 8, 0, 0)
+	textLabel.Size = if iconKind ~= nil then UDim2.new(1, -50, 1, 0) else UDim2.new(1, -16, 1, 0)
+	textLabel.BackgroundTransparency = 1
+	textLabel.Font = Enum.Font.GothamBold
+	textLabel.Text = text
+	textLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+	textLabel.TextSize = 14
+	textLabel.TextWrapped = true
+	textLabel.TextXAlignment = if iconKind ~= nil then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center
+	textLabel.Parent = button
+
+	if iconKind ~= nil then
+		local icon = IconFactory.Create(button, iconKind, 28, iconColor)
+		icon.AnchorPoint = Vector2.new(0, 0.5)
+		icon.Position = UDim2.new(0, 6, 0.5, 0)
+	end
+
 	if enabled and callback ~= nil then
 		button.Activated:Connect(callback)
 	end
+
+	local layout = actionList:FindFirstChildOfClass("UIListLayout")
+	if layout ~= nil then
+		actionList.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 8)
+	end
+end
+
+local function makeSeedPurchaseRow(cropId: string, seedCount: number, coinCost: number, diamondCost: number)
+	if actionList == nil then
+		return
+	end
+
+	local row = Instance.new("Frame")
+	row.Name = "SeedPurchaseRow"
+	row.Size = UDim2.new(1, -8, 0, 48)
+	row.BackgroundColor3 = Color3.fromRGB(239, 230, 199)
+	row.BorderSizePixel = 0
+	row.Parent = actionList
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 12)
+	corner.Parent = row
+
+	local cropIcon = IconFactory.Create(row, "Crop", 28, cropColors[cropId])
+	cropIcon.AnchorPoint = Vector2.new(0, 0.5)
+	cropIcon.Position = UDim2.new(0, 5, 0.5, 0)
+
+	local cropLabel = Instance.new("TextLabel")
+	cropLabel.Name = "CropName"
+	cropLabel.Position = UDim2.new(0, 36, 0, 0)
+	cropLabel.Size = UDim2.new(1, -160, 1, 0)
+	cropLabel.BackgroundTransparency = 1
+	cropLabel.Font = Enum.Font.GothamBold
+	cropLabel.Text = string.format("%s  x%d", cropId, seedCount)
+	cropLabel.TextColor3 = Color3.fromRGB(63, 76, 57)
+	cropLabel.TextSize = 12
+	cropLabel.TextTruncate = Enum.TextTruncate.AtEnd
+	cropLabel.TextXAlignment = Enum.TextXAlignment.Left
+	cropLabel.Parent = row
+
+	local function addPurchaseButton(currency: string, cost: number, iconKind: string, xOffset: number)
+		local button = Instance.new("TextButton")
+		button.Name = "BuyWith" .. currency
+		button.AnchorPoint = Vector2.new(1, 0.5)
+		button.Position = UDim2.new(1, xOffset, 0.5, 0)
+		button.Size = UDim2.fromOffset(58, 32)
+		button.BackgroundColor3 = if currency == "Coins"
+			then Color3.fromRGB(87, 155, 79)
+			else Color3.fromRGB(67, 117, 181)
+		button.BorderSizePixel = 0
+		button.Text = ""
+		button.Parent = row
+
+		local buttonCorner = Instance.new("UICorner")
+		buttonCorner.CornerRadius = UDim.new(0, 9)
+		buttonCorner.Parent = button
+
+		local icon = IconFactory.Create(button, iconKind, 20)
+		icon.AnchorPoint = Vector2.new(0, 0.5)
+		icon.Position = UDim2.new(0, 3, 0.5, 0)
+
+		local priceLabel = Instance.new("TextLabel")
+		priceLabel.Name = "Price"
+		priceLabel.Position = UDim2.new(0, 23, 0, 0)
+		priceLabel.Size = UDim2.new(1, -25, 1, 0)
+		priceLabel.BackgroundTransparency = 1
+		priceLabel.Font = Enum.Font.GothamBold
+		priceLabel.Text = Format.Compact(cost)
+		priceLabel.TextColor3 = Color3.new(1, 1, 1)
+		priceLabel.TextSize = 11
+		priceLabel.TextTruncate = Enum.TextTruncate.AtEnd
+		priceLabel.Parent = button
+
+		button.Activated:Connect(function()
+			remotes.RequestBuySeeds:FireServer(cropId, currency)
+		end)
+	end
+
+	addPurchaseButton("Diamonds", diamondCost, "Diamond", -4)
+	addPurchaseButton("Coins", coinCost, "Coin", -66)
 
 	local layout = actionList:FindFirstChildOfClass("UIListLayout")
 	if layout ~= nil then
@@ -114,6 +227,15 @@ local function currentPlotData(plotIndex: number): any
 		return nil
 	end
 	return snapshot.Plots[tostring(plotIndex)]
+end
+
+local function getCropIds(): { string }
+	local cropIds: { string } = {}
+	for cropId in pairs(Crops) do
+		table.insert(cropIds, cropId)
+	end
+	table.sort(cropIds)
+	return cropIds
 end
 
 local function getLocalStage(plotData: any): (string, number)
@@ -164,36 +286,41 @@ local function renderPlotMenu()
 		local plotData = currentPlotData(plotIndex)
 		local stage = getLocalStage(plotData)
 		if stage == "Empty" then
-			makeButton("Till soil", true, function()
+			makeButton("Till", true, function()
 				sendPlotAction(stage, plotIndex)
-			end)
+			end, "Till")
 		elseif stage == "Tilled" then
-			makeButton("Choose a seed to plant", false, nil)
+			makeButton("Choose a crop", false, nil, "Seed")
 			local seeds = if snapshot ~= nil then snapshot.Seeds else {}
-			for cropId, cropConfig in pairs(Crops) do
+			local availableSeeds = 0
+			for _, cropId in ipairs(getCropIds()) do
 				local requiredLevel = Levels.CropUnlocks[cropId]
 				local unlocked = typeof(requiredLevel) == "number"
 					and snapshot ~= nil
 					and snapshot.Level >= requiredLevel
 				local count = seeds[cropId] or 0
-				local text = string.format("%s  ·  Seeds: %d", cropId, count)
-				if not unlocked then
-					text = string.format("%s  ·  Unlocks at level %d", cropId, requiredLevel or 1)
+				if unlocked and count > 0 then
+					availableSeeds += 1
+					makeButton(cropId, true, function()
+						remotes.RequestPlant:FireServer(plotIndex, cropId)
+					end, "Crop", cropColors[cropId])
 				end
-				makeButton(text, unlocked and count > 0, function()
-					remotes.RequestPlant:FireServer(plotIndex, cropId)
-				end)
+			end
+			if availableSeeds == 0 then
+				makeButton("Buy seeds at the Seed Shop", false, nil, "Seed")
 			end
 		elseif stage == "Planted" then
-			makeButton("Water crop", true, function()
+			makeButton("Water", true, function()
 				sendPlotAction(stage, plotIndex)
-			end)
+			end, "Water")
 		elseif stage == "Growing" then
-			makeButton("Growing — come back when ready", false, nil)
+			local cropId = if plotData ~= nil then plotData.CropId else nil
+			local cropColor = if typeof(cropId) == "string" then cropColors[cropId] else nil
+			makeButton("Growing", false, nil, "Crop", cropColor)
 		elseif stage == "Ready" then
-			makeButton("Harvest crop", true, function()
+			makeButton("Harvest", true, function()
 				sendPlotAction(stage, plotIndex)
-			end)
+			end, "Harvest")
 		else
 			makeButton("Plot data needs refreshing", false, nil)
 		end
@@ -213,18 +340,16 @@ local function renderSeedShop()
 	clearButtons()
 	titleLabel.Text = "Seed Shop"
 
-	for cropId, cropConfig in pairs(Crops) do
+	for _, cropId in ipairs(getCropIds()) do
+		local cropConfig = Crops[cropId]
 		local requiredLevel = Levels.CropUnlocks[cropId]
 		local unlocked = snapshot ~= nil
 			and typeof(requiredLevel) == "number"
 			and snapshot.Level >= requiredLevel
 		local seedCount = if snapshot ~= nil then snapshot.Seeds[cropId] or 0 else 0
-		local text = if unlocked
-			then string.format("%s seed  ·  %d Coins  ·  Owned: %d", cropId, cropConfig.SeedCost, seedCount)
-			else string.format("%s seed  ·  Unlocks at level %d", cropId, requiredLevel or 1)
-		makeButton(text, unlocked, function()
-			remotes.RequestBuySeeds:FireServer(cropId)
-		end)
+		if unlocked then
+			makeSeedPurchaseRow(cropId, seedCount, cropConfig.SeedCost, cropConfig.DiamondSeedCost)
+		end
 	end
 
 	makeButton("Close", true, closeMenu)
@@ -243,9 +368,9 @@ local function renderBorewell()
 
 	local units = if snapshot ~= nil then snapshot.WaterUnits else 0
 	local capacity = if snapshot ~= nil then snapshot.WaterCapacity else Water.TankCapacity
-	makeButton(string.format("Pump water  ·  %d / %d", units, capacity), units < capacity, function()
+	makeButton(string.format("Pump  -  %d / %d", units, capacity), units < capacity, function()
 		remotes.RequestPump:FireServer()
-	end)
+	end, "Water")
 	makeButton("Close", true, closeMenu)
 	updateStatus()
 end
@@ -292,6 +417,94 @@ local function removeVisual(index: number)
 	if visual ~= nil then
 		visual.Model:Destroy()
 		visuals[index] = nil
+	end
+end
+
+local function removePlantTimer(index: number)
+	local timer = plantTimers[index]
+	if timer ~= nil then
+		timer.Gui:Destroy()
+		plantTimers[index] = nil
+	end
+end
+
+local function createPlantTimer(index: number, plot: BasePart): PlantTimer
+	removePlantTimer(index)
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "LocalCropTimer"
+	billboard.Adornee = plot
+	billboard.Size = UDim2.fromOffset(154, 38)
+	billboard.StudsOffset = Vector3.new(0, plot.Size.Y * 0.5 + 2.4, 0)
+	billboard.AlwaysOnTop = true
+	billboard.LightInfluence = 0
+	billboard.MaxDistance = 110
+	billboard.Parent = plot
+
+	local background = Instance.new("Frame")
+	background.Name = "Background"
+	background.Size = UDim2.fromScale(1, 1)
+	background.BackgroundColor3 = Color3.fromRGB(39, 67, 45)
+	background.BackgroundTransparency = 0.08
+	background.BorderSizePixel = 0
+	background.Parent = billboard
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 12)
+	corner.Parent = background
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(233, 207, 135)
+	stroke.Transparency = 0.15
+	stroke.Thickness = 1.5
+	stroke.Parent = background
+
+	local clockIcon = IconFactory.Create(background, "Clock", 30)
+	clockIcon.AnchorPoint = Vector2.new(0, 0.5)
+	clockIcon.Position = UDim2.new(0, 4, 0.5, 0)
+
+	local label = Instance.new("TextLabel")
+	label.Name = "TimeRemaining"
+	label.Position = UDim2.new(0, 38, 0, 0)
+	label.Size = UDim2.new(1, -42, 1, 0)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBold
+	label.Text = ""
+	label.TextColor3 = Color3.fromRGB(255, 247, 215)
+	label.TextSize = 13
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.Parent = background
+
+	local timer: PlantTimer = {
+		Gui = billboard,
+		Label = label,
+		Plot = plot,
+	}
+	plantTimers[index] = timer
+	return timer
+end
+
+local function formatRemainingTime(seconds: number): string
+	local remaining = math.max(0, math.ceil(seconds))
+	local minutes = math.floor(remaining / 60)
+	local secondsPart = remaining % 60
+	return string.format("%d:%02d", minutes, secondsPart)
+end
+
+local function updatePlantTimer(timer: PlantTimer, plotData: any)
+	local stage = getLocalStage(plotData)
+	if stage == "Planted" then
+		timer.Label.Text = "WATER TO START"
+		timer.Label.TextColor3 = Color3.fromRGB(221, 239, 209)
+	elseif stage == "Growing" and typeof(plotData.ReadyAt) == "number" then
+		local now = os.time() + serverTimeOffset
+		timer.Label.Text = formatRemainingTime(plotData.ReadyAt - now)
+		timer.Label.TextColor3 = Color3.fromRGB(255, 247, 215)
+	elseif stage == "Ready" then
+		timer.Label.Text = "READY!"
+		timer.Label.TextColor3 = Color3.fromRGB(255, 226, 131)
+	else
+		timer.Label.Text = ""
 	end
 end
 
@@ -457,6 +670,9 @@ local function refreshVisuals()
 		for index in pairs(visuals) do
 			removeVisual(index)
 		end
+		for index in pairs(plantTimers) do
+			removePlantTimer(index)
+		end
 		return
 	end
 
@@ -465,6 +681,15 @@ local function refreshVisuals()
 		if plot ~= nil then
 			local plotData = currentPlotData(index)
 			local stage, progress = getLocalStage(plotData)
+			if stage == "Planted" or stage == "Growing" or stage == "Ready" then
+				local timer = plantTimers[index]
+				if timer == nil or timer.Plot ~= plot or timer.Gui.Parent ~= plot then
+					timer = createPlantTimer(index, plot)
+				end
+				updatePlantTimer(timer, plotData)
+			else
+				removePlantTimer(index)
+			end
 			if stage == "Growing" then
 				stage = if progress < 0.5 then "Seedling" else "Growing"
 			end
@@ -478,6 +703,26 @@ local function refreshVisuals()
 			end
 		else
 			removeVisual(index)
+			removePlantTimer(index)
+		end
+	end
+
+	for index in pairs(plantTimers) do
+		if index > snapshot.PlotsOwned then
+			removePlantTimer(index)
+		end
+	end
+end
+
+local function refreshPlantTimers()
+	for index, timer in pairs(plantTimers) do
+		local plotData = currentPlotData(index)
+		local stage = getLocalStage(plotData)
+		local hasPlant = stage == "Planted" or stage == "Growing" or stage == "Ready"
+		if timer.Plot.Parent == nil or not hasPlant then
+			removePlantTimer(index)
+		else
+			updatePlantTimer(timer, plotData)
 		end
 	end
 end
@@ -552,9 +797,9 @@ local function createInterface()
 
 	local card = Instance.new("Frame")
 	card.Name = "FarmPanel"
-	card.AnchorPoint = Vector2.new(0.5, 1)
-	card.Position = UDim2.new(0.5, 0, 0.96, 0)
-	card.Size = UDim2.new(0.88, 0, 0, 350)
+	card.AnchorPoint = Vector2.new(1, 0.5)
+	card.Position = UDim2.new(0.98, 0, 0.54, 0)
+	card.Size = UDim2.new(0.38, 0, 0, 320)
 	card.BackgroundColor3 = Color3.fromRGB(38, 76, 57)
 	card.BorderSizePixel = 0
 	card.Visible = false
@@ -562,8 +807,8 @@ local function createInterface()
 	panel = card
 
 	local sizeConstraint = Instance.new("UISizeConstraint")
-	sizeConstraint.MinSize = Vector2.new(280, 300)
-	sizeConstraint.MaxSize = Vector2.new(440, 460)
+	sizeConstraint.MinSize = Vector2.new(270, 280)
+	sizeConstraint.MaxSize = Vector2.new(360, 380)
 	sizeConstraint.Parent = card
 
 	local corner = Instance.new("UICorner")
@@ -578,13 +823,13 @@ local function createInterface()
 
 	local title = Instance.new("TextLabel")
 	title.Name = "Title"
-	title.Position = UDim2.new(0, 16, 0, 12)
-	title.Size = UDim2.new(1, -32, 0, 32)
+	title.Position = UDim2.new(0, 14, 0, 9)
+	title.Size = UDim2.new(1, -28, 0, 28)
 	title.BackgroundTransparency = 1
 	title.Font = Enum.Font.GothamBold
 	title.Text = "Farm"
 	title.TextColor3 = Color3.fromRGB(255, 246, 221)
-	title.TextSize = 21
+	title.TextSize = 18
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.Parent = card
 	titleLabel = title
@@ -592,14 +837,14 @@ local function createInterface()
 	local closeButton = Instance.new("TextButton")
 	closeButton.Name = "CloseButton"
 	closeButton.AnchorPoint = Vector2.new(1, 0)
-	closeButton.Position = UDim2.new(1, -12, 0, 10)
-	closeButton.Size = UDim2.fromOffset(40, 40)
+	closeButton.Position = UDim2.new(1, -10, 0, 8)
+	closeButton.Size = UDim2.fromOffset(32, 32)
 	closeButton.BackgroundColor3 = Color3.fromRGB(183, 91, 70)
 	closeButton.BorderSizePixel = 0
 	closeButton.Font = Enum.Font.GothamBold
 	closeButton.Text = "X"
 	closeButton.TextColor3 = Color3.new(1, 1, 1)
-	closeButton.TextSize = 16
+	closeButton.TextSize = 14
 	closeButton.Parent = card
 	local closeCorner = Instance.new("UICorner")
 	closeCorner.CornerRadius = UDim.new(0, 12)
@@ -608,13 +853,13 @@ local function createInterface()
 
 	local status = Instance.new("TextLabel")
 	status.Name = "Status"
-	status.Position = UDim2.new(0, 16, 0, 50)
-	status.Size = UDim2.new(1, -32, 0, 28)
+	status.Position = UDim2.new(0, 14, 0, 40)
+	status.Size = UDim2.new(1, -28, 0, 24)
 	status.BackgroundTransparency = 1
 	status.Font = Enum.Font.Gotham
 	status.Text = ""
 	status.TextColor3 = Color3.fromRGB(242, 223, 175)
-	status.TextSize = 14
+	status.TextSize = 12
 	status.TextWrapped = true
 	status.TextXAlignment = Enum.TextXAlignment.Left
 	status.Parent = card
@@ -622,17 +867,17 @@ local function createInterface()
 
 	local list = Instance.new("ScrollingFrame")
 	list.Name = "ActionList"
-	list.Position = UDim2.new(0, 12, 0, 84)
-	list.Size = UDim2.new(1, -24, 1, -96)
+	list.Position = UDim2.new(0, 10, 0, 70)
+	list.Size = UDim2.new(1, -20, 1, -80)
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
-	list.ScrollBarThickness = 5
+	list.ScrollBarThickness = 4
 	list.CanvasSize = UDim2.new()
 	list.Parent = card
 	actionList = list
 
 	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 8)
+	layout.Padding = UDim.new(0, 6)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = list
 	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
@@ -670,6 +915,12 @@ function FarmController.Start()
 		while screenGui ~= nil and screenGui.Parent ~= nil do
 			task.wait(FarmConfig.VisualRefreshSeconds)
 			refreshVisuals()
+		end
+	end)
+	task.spawn(function()
+		while screenGui ~= nil and screenGui.Parent ~= nil do
+			task.wait(1)
+			refreshPlantTimers()
 		end
 	end)
 end

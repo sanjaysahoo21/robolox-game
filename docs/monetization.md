@@ -9,26 +9,11 @@
 - **No real-money cash-out** of Diamonds or any in-game item. Developers receive money only through Roblox's own payout program (humans handle eligibility and settings in the Roblox dashboard; check the current rules there).
 - If any paid item is randomized, odds must be shown to players, and Roblox's current policies must be checked before shipping. Default: **no random paid items**.
 
-## 2. Products (placeholders; humans decide IDs and prices)
+## 2. Diamond products
 
-`src/shared/Config/Products.luau` contains placeholders only:
+`src/shared/Config/Products.luau` defines the Diamond bundle sizes. Product IDs remain `0` until the human creates the Developer Products in Creator Dashboard. The game disables those offers until valid IDs are configured. Robux prices are managed in Creator Dashboard and shown by Roblox's purchase prompt.
 
-```lua
-return {
-  DiamondPacks = {
-    { Id = 0, Diamonds = 50 },   -- fill Id and amounts after creating in the dashboard
-    { Id = 0, Diamonds = 150 },
-    { Id = 0, Diamonds = 400 },
-    { Id = 0, Diamonds = 1000 },
-  },
-  Passes = {
-    AutoHarvest = { Id = 0 },    -- convenience: auto-harvest helper
-    BigBackpack = { Id = 0 },    -- permanent capacity boost
-    StylePack   = { Id = 0 },    -- cosmetic castle styles
-    VIP         = { Id = 0 },    -- cosmetics, chat tag, small daily Diamonds
-  },
-}
-```
+The configured bundle sizes are 50, 250, 600, and 1,500 Diamonds. Server-side `ProcessReceipt` grants each purchase once and saves its receipt ID in the player's profile. Game passes are not currently implemented.
 
 ## 3. Diamond sinks (in game)
 
