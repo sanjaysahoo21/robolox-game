@@ -5,7 +5,7 @@
 1. Walk to the dock and use the seat prompt. The server checks the player's rod, movement state, seat, water spot, and tub.
 2. The character sits and holds a fishing rod while the bobber and line appear in the pond.
 3. Fishing uses the timer only. When it finishes, a **Catch** button appears; tapping it starts the character's pull, handoff, and tub-placement animation.
-4. The server adds the fish to the tub only after the catch animation completes. The tub holds up to five fish, and the **Collect** option appears after a fish is placed.
+4. The server records each accepted catch in the tub even if a visual animation is interrupted. The tub holds up to five fish, and the **Collect** option appears after a fish is placed.
 5. Use the tub prompt or the on-screen **Collect** button to move every fish in the tub into the Fish inventory. A full Fish inventory leaves the tub unchanged.
 6. At the Fish Market, use **Sell Fish** in the market panel to sell all priced fish for Coins. Until a separate market is tagged, the Trading Post counter is used.
 

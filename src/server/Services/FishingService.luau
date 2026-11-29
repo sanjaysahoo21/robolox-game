@@ -35,6 +35,7 @@ type FishingSession = {
 	Phase: FishingPhase,
 	PendingFishId: string?,
 	VisualFish: Model?,
+	AnimationPrepared: boolean,
 	BobberRestPivot: CFrame,
 	ArmBases: { [Motor6D]: CFrame },
 	ArmTweens: { Tween },
@@ -479,9 +480,10 @@ local function rollFish(): string
 end
 
 local function prepareFishingAnimation(session: FishingSession): boolean
-	if next(session.ArmBases) ~= nil then
+	if session.AnimationPrepared then
 		return true
 	end
+	session.AnimationPrepared = true
 
 	local foundRightShoulder = false
 	for _, descendant in session.Character:GetDescendants() do
@@ -503,9 +505,12 @@ local function prepareFishingAnimation(session: FishingSession): boolean
 	end
 
 	if not foundRightShoulder then
-		warn(string.format("[Fishing] No right shoulder joint found for %s", session.Character.Name))
+		warn(string.format(
+			"[Fishing] No right shoulder Motor6D found for %s; using fish-and-hook catch visuals",
+			session.Character.Name
+		))
 	end
-	return foundRightShoulder
+	return true
 end
 
 local function fishingPoseOffset(joint: Motor6D, pose: FishingPose): CFrame
@@ -807,19 +812,13 @@ local function startCatchLoop(player: Player, session: FishingSession)
 				continue
 			end
 			if not runCatchSequence(player, session, fishId) then
-				if not isSessionSeated(player, session) then
-					break
-				end
+				warn(string.format(
+					"[Fishing] Catch visuals did not complete for %s; awarding %s to the tub anyway",
+					player.Name,
+					fishId
+				))
 				destroyVisualFish(session)
 				resetFishingMotion(session)
-				session.Phase = "Waiting"
-				session.PendingFishId = nil
-				sendState(player)
-				sendResponse(player, false, "The fish slipped off. Wait for the next catch.")
-				continue
-			end
-			if not isSessionSeated(player, session) then
-				break
 			end
 
 			data = DataService:GetData(player)
@@ -957,6 +956,7 @@ local function startSession(player: Player, seat: Seat)
 		Phase = "Waiting",
 		PendingFishId = nil,
 		VisualFish = nil,
+		AnimationPrepared = false,
 		BobberRestPivot = bobberRestPivot,
 		ArmBases = {},
 		ArmTweens = {},

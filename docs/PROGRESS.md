@@ -84,6 +84,7 @@ Update after every task. Agent: tick `[x]`, add one line of notes. Humans: tick 
 - [ ] P10-H2 Launch checklist
 
 ## Notes from agent sessions
+- 2026-11-29 — Guaranteed fishing catches — Reproduced the slipped-fish message: the active avatar uses AnimationConstraint joints, while the fishing animation required a right-shoulder Motor6D. Fish catches are now awarded to the tub even when the visual sequence cannot complete; non-Motor6D rigs continue with hook/fish visuals. Studio Play verified a Catch advancing the tub to 1/5 and showing Collect without the slip-off message; Team Create saved as version 159.
 (Agent appends: date, task, what changed, open items "Needs human")
 - 2026-11-29 — Inventory icon-grid UI — Replaced item rows with two-column icon tiles grouped by category, retaining counts, capacities, the fishing log, tool details, and the Bicycle Ride/Walk action. Pinned Rojo build and whitespace checks pass. Needs human: sync and review the layout in Studio; gameplay testing remains deferred until all planned phases are implemented.
 - 2026-03-20 — Seated fishing implementation — Added server-authoritative timed catches, a persisted five-fish tub, collect-to-inventory UI, pond ripples/vegetation cleanup, and Fish Market sale UI/service. Rojo build and Luau diagnostics passed. An earlier Studio setup/save verification was reported, but a later inspection found no pond in the current Studio view; see the follow-up below. Dock descendants are anchored at runtime, and gameplay testing remains deferred until all planned phases are implemented.
