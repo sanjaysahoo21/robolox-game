@@ -67,17 +67,17 @@ local function getPoseTarget(jointName: string, pose: FishingPose, idleElapsed: 
 		elseif jointName == "neck" then
 			return CFrame.Angles(math.rad(-5), 0, 0)
 		elseif jointName == "rightshoulder" then
-			return CFrame.Angles(math.rad(-46), 0, math.rad(-28))
+			return CFrame.Angles(math.rad(46), 0, math.rad(28))
 		elseif jointName == "leftshoulder" then
-			return CFrame.Angles(math.rad(-32), 0, math.rad(20))
+			return CFrame.Angles(math.rad(32), 0, math.rad(-20))
 		elseif jointName == "rightelbow" then
-			return CFrame.Angles(math.rad(-68), 0, 0)
+			return CFrame.Angles(math.rad(68), 0, 0)
 		elseif jointName == "leftelbow" then
-			return CFrame.Angles(math.rad(-54), 0, 0)
+			return CFrame.Angles(math.rad(54), 0, 0)
 		elseif jointName == "rightwrist" then
-			return CFrame.Angles(math.rad(-8), 0, math.rad(-12))
-		elseif jointName == "leftwrist" then
 			return CFrame.Angles(math.rad(8), 0, math.rad(12))
+		elseif jointName == "leftwrist" then
+			return CFrame.Angles(math.rad(-8), 0, math.rad(-12))
 		end
 	elseif pose == "Take" then
 		if jointName == "waist" then
@@ -85,17 +85,17 @@ local function getPoseTarget(jointName: string, pose: FishingPose, idleElapsed: 
 		elseif jointName == "neck" then
 			return CFrame.Angles(math.rad(-4), 0, 0)
 		elseif jointName == "rightshoulder" then
-			return CFrame.Angles(math.rad(-30), 0, math.rad(-18))
+			return CFrame.Angles(math.rad(30), 0, math.rad(18))
 		elseif jointName == "leftshoulder" then
-			return CFrame.Angles(math.rad(-38), 0, math.rad(26))
+			return CFrame.Angles(math.rad(38), 0, math.rad(-26))
 		elseif jointName == "rightelbow" then
-			return CFrame.Angles(math.rad(-52), 0, 0)
+			return CFrame.Angles(math.rad(52), 0, 0)
 		elseif jointName == "leftelbow" then
-			return CFrame.Angles(math.rad(-68), 0, 0)
+			return CFrame.Angles(math.rad(68), 0, 0)
 		elseif jointName == "rightwrist" then
-			return CFrame.Angles(math.rad(8), 0, math.rad(-8))
+			return CFrame.Angles(math.rad(-8), 0, math.rad(8))
 		elseif jointName == "leftwrist" then
-			return CFrame.Angles(math.rad(-10), 0, math.rad(14))
+			return CFrame.Angles(math.rad(10), 0, math.rad(-14))
 		end
 	elseif pose == "Place" then
 		if jointName == "waist" then
@@ -103,17 +103,17 @@ local function getPoseTarget(jointName: string, pose: FishingPose, idleElapsed: 
 		elseif jointName == "neck" then
 			return CFrame.Angles(math.rad(-8), 0, 0)
 		elseif jointName == "rightshoulder" then
-			return CFrame.Angles(math.rad(-20), 0, math.rad(-8))
+			return CFrame.Angles(math.rad(20), 0, math.rad(8))
 		elseif jointName == "leftshoulder" then
-			return CFrame.Angles(math.rad(-40), 0, math.rad(38))
+			return CFrame.Angles(math.rad(40), 0, math.rad(-38))
 		elseif jointName == "rightelbow" then
-			return CFrame.Angles(math.rad(-40), 0, 0)
+			return CFrame.Angles(math.rad(40), 0, 0)
 		elseif jointName == "leftelbow" then
-			return CFrame.Angles(math.rad(-48), 0, 0)
+			return CFrame.Angles(math.rad(48), 0, 0)
 		elseif jointName == "rightwrist" then
-			return CFrame.Angles(math.rad(2), 0, math.rad(-4))
+			return CFrame.Angles(math.rad(-2), 0, math.rad(4))
 		elseif jointName == "leftwrist" then
-			return CFrame.Angles(math.rad(14), 0, math.rad(22))
+			return CFrame.Angles(math.rad(-14), 0, math.rad(-22))
 		end
 	end
 	return CFrame.new()

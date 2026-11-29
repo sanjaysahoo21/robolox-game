@@ -26,7 +26,7 @@
 - Existing `FishingPond` water is also realigned during world setup. If parts of the shoreline have no terrain hit, the service warns and hides rocks at those points rather than leaving floating stones.
 - A nearby `FishingSpot` with `WaterType = "Lake"` is optional; the server creates an invisible spot if none exists. Keep the spot clear of grass and other props.
 - The water surface is non-colliding. Runtime ripples provide visual motion; they are not a physical wave simulation.
-- The placed fish school lives under `Workspace.Fish Folder`; its optional random spawner is disabled so the hand-arranged fish and their swim scripts stay in control. `Workspace.Fish Folder.Fish` is also cloned for the catch and tub visuals; those presentation clones are anchored and have their scripts disabled.
+- The placed fish school lives under `Workspace.Fish Folder`. At runtime, `FishingWorldService` disables the models' physics scripts, anchors and arranges them within the tagged water, then gives them bounded swimming paths and staggered surface jumps. The `Fish` model remains the source for catch and tub visuals; presentation clones are anchored and have their scripts disabled.
 - Optionally tag a separate market Model or BasePart `FishMarket`. Without one, the existing `SellCounter` is used.
 
 The generated yard is created when `BuildYard` runs or when the server initializes a tagged dock. The current Studio source is synced and the pond, 36 grounded shoreline rocks, seat, tub, and fishing spot are saved in Team Create. Full persistence and mobile playtests remain deferred until all planned phases are implemented.

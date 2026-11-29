@@ -24,7 +24,7 @@
 
 ### P2-03 — PlotService (slot assignment)
 - On data loaded, assign a free `FarmPlotSlot` to the player; store `SlotId` in memory (not saved); free on leave; set ownership attribute on the slot.
-- Teleport/spawn the player near their slot on first join.
+- Spawn the player in front of the SeedShop on first join while still assigning their private farm slot; later respawns return to that slot's first plot.
 - **Accept:** two players get different slots; slot reused after leave; none left unassigned when slots run out (kick with message or queue).
 
 ### P2-04 — FarmService state machine

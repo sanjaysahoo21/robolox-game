@@ -15,11 +15,30 @@ type Ripple = {
 	Phase: number,
 }
 
+type FishMotion = {
+	Model: Model,
+	Water: BasePart,
+	OriginLocal: Vector3,
+	BaseRotation: CFrame,
+	BaseForward: Vector3,
+	Phase: number,
+	RadiusX: number,
+	RadiusZ: number,
+	SwimSpeed: number,
+	JumpPeriod: number,
+	JumpOffset: number,
+	JumpDuration: number,
+	JumpHeight: number,
+}
+
 local FishingWorldService = {}
 local ripples: { Ripple } = {}
+local fishMotions: { FishMotion } = {}
+local configuredFish: { [Model]: boolean } = {}
 local configuredDocks: { [Instance]: boolean } = {}
 local configuredWater: { [BasePart]: boolean } = {}
 local WATER_SURFACE_LIFT = 0.12
+local fishRandom = Random.new()
 
 local function anchorParts(instance: Instance)
 	if instance:IsA("BasePart") then
@@ -65,6 +84,157 @@ local function findNearestWater(position: Vector3): BasePart?
 		end
 	end
 	return nearest
+end
+
+local function configureFish(model: Model, water: BasePart, index: number, total: number)
+	if configuredFish[model] then
+		return
+	end
+	configuredFish[model] = true
+
+	local primaryPart = model.PrimaryPart
+	if primaryPart == nil then
+		local fishMain = model:FindFirstChild("FishMain", true)
+		if fishMain ~= nil and fishMain:IsA("BasePart") then
+			model.PrimaryPart = fishMain
+			primaryPart = fishMain
+		end
+	end
+	if primaryPart == nil then
+		warn(string.format("[FishingWorld] Fish model %s has no PrimaryPart or FishMain", model:GetFullName()))
+		configuredFish[model] = nil
+		return
+	end
+
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BaseScript") then
+			descendant.Enabled = false
+		elseif descendant:IsA("BasePart") then
+			descendant.Anchored = true
+			descendant.CanCollide = false
+			descendant.CanTouch = false
+			descendant.CanQuery = false
+		end
+	end
+
+	local angle = (index - 1) / math.max(total, 1) * math.pi * 2
+	local originLocal = Vector3.new(
+		math.cos(angle) * water.Size.X * 0.28,
+		water.Size.Y * 0.5,
+		math.sin(angle) * water.Size.Z * 0.25
+	)
+	local initialPivot = model:GetPivot()
+	local baseRotation = initialPivot.Rotation
+	local baseForward = baseRotation.LookVector
+	local initialPosition = water.CFrame:PointToWorldSpace(originLocal)
+	model:PivotTo(CFrame.new(initialPosition) * baseRotation)
+
+	table.insert(fishMotions, {
+		Model = model,
+		Water = water,
+		OriginLocal = originLocal,
+		BaseRotation = baseRotation,
+		BaseForward = baseForward,
+		Phase = fishRandom:NextNumber(0, math.pi * 2),
+		RadiusX = fishRandom:NextNumber(water.Size.X * 0.025, water.Size.X * 0.045),
+		RadiusZ = fishRandom:NextNumber(water.Size.Z * 0.025, water.Size.Z * 0.045),
+		SwimSpeed = fishRandom:NextNumber(0.45, 0.7),
+		JumpPeriod = fishRandom:NextNumber(14, 22),
+		JumpOffset = fishRandom:NextNumber(0, 22),
+		JumpDuration = fishRandom:NextNumber(0.8, 1.05),
+		JumpHeight = fishRandom:NextNumber(2.2, 3.1),
+	})
+end
+
+local function setupFishSchool()
+	local fishFolder = Workspace:FindFirstChild("Fish Folder")
+	if fishFolder == nil then
+		return
+	end
+
+	local fishModels: { Model } = {}
+	for _, child in fishFolder:GetChildren() do
+		if child:IsA("Model") and child:FindFirstChild("FishMain", true) ~= nil then
+			table.insert(fishModels, child)
+		end
+	end
+	table.sort(fishModels, function(left, right)
+		return left.Name < right.Name
+	end)
+
+	for index, model in ipairs(fishModels) do
+		local water = findNearestWater(model:GetPivot().Position)
+		if water == nil then
+			warn(string.format("[FishingWorld] No nearby water found for fish %s", model:GetFullName()))
+			continue
+		end
+		configureFish(model, water, index, #fishModels)
+	end
+
+	fishFolder.ChildAdded:Connect(function(child)
+		if not child:IsA("Model") or child:FindFirstChild("FishMain", true) == nil then
+			return
+		end
+		task.defer(function()
+			if child.Parent ~= fishFolder or configuredFish[child] then
+				return
+			end
+			local water = findNearestWater(child:GetPivot().Position)
+			if water == nil then
+				warn(string.format("[FishingWorld] No nearby water found for fish %s", child:GetFullName()))
+				return
+			end
+			local index = #fishMotions + 1
+			configureFish(child, water, index, index)
+		end)
+	end)
+end
+
+local function updateFishMotions(now: number)
+	for index = #fishMotions, 1, -1 do
+		local motion = fishMotions[index]
+		if motion.Model.Parent == nil or motion.Water.Parent == nil then
+			configuredFish[motion.Model] = nil
+			table.remove(fishMotions, index)
+			continue
+		end
+
+		local phase = now * motion.SwimSpeed + motion.Phase
+		local localX = motion.OriginLocal.X + math.cos(phase) * motion.RadiusX
+		local localZ = motion.OriginLocal.Z + math.sin(phase) * motion.RadiusZ
+		local localVelocity = Vector3.new(
+			-math.sin(phase) * motion.RadiusX * motion.SwimSpeed,
+			0,
+			math.cos(phase) * motion.RadiusZ * motion.SwimSpeed
+		)
+		local up = motion.Water.CFrame.UpVector
+		local baseForward = motion.BaseForward - up * motion.BaseForward:Dot(up)
+		local desiredForward = motion.Water.CFrame:VectorToWorldSpace(localVelocity)
+		desiredForward -= up * desiredForward:Dot(up)
+		if baseForward.Magnitude < 0.01 or desiredForward.Magnitude < 0.01 then
+			continue
+		end
+		baseForward = baseForward.Unit
+		desiredForward = desiredForward.Unit
+		local headingAngle = math.atan2(
+			baseForward:Cross(desiredForward):Dot(up),
+			baseForward:Dot(desiredForward)
+		)
+		local rotation = CFrame.fromAxisAngle(up, headingAngle) * motion.BaseRotation
+
+		local jumpTime = (now + motion.JumpOffset) % motion.JumpPeriod
+		local jumpProgress = if jumpTime < motion.JumpDuration then jumpTime / motion.JumpDuration else nil
+		local jumpHeight = if jumpProgress ~= nil
+			then math.sin(jumpProgress * math.pi) * motion.JumpHeight
+			else 0
+		local jumpPitch = if jumpProgress ~= nil
+			then math.rad(-14) * math.cos(jumpProgress * math.pi)
+			else 0
+		local tailWag = math.sin(now * 6 + motion.Phase) * math.rad(5)
+		local localPosition = Vector3.new(localX, motion.OriginLocal.Y + jumpHeight, localZ)
+		local worldPosition = motion.Water.CFrame:PointToWorldSpace(localPosition)
+		motion.Model:PivotTo(CFrame.new(worldPosition) * rotation * CFrame.Angles(jumpPitch, tailWag, 0))
+	end
 end
 
 type ShorePoint = {
@@ -554,6 +724,7 @@ function FishingWorldService.Init()
 		setupDock(dock)
 	end
 	CollectionService:GetInstanceAddedSignal(Tags.FishingDock):Connect(setupDock)
+	setupFishSchool()
 
 	local fishMarkets = CollectionService:GetTagged(Tags.FishMarket)
 	if #fishMarkets == 0 then
@@ -570,8 +741,13 @@ function FishingWorldService.Init()
 		warn(string.format("[FishingWorld] No %s tag found; fishing seats were not created", Tags.FishingDock))
 	end
 
+	local lastFishUpdate = 0
 	RunService.Heartbeat:Connect(function()
 		local now = os.clock()
+		if now - lastFishUpdate >= 1 / 20 then
+			lastFishUpdate = now
+			updateFishMotions(now)
+		end
 		for _, ripple in ipairs(ripples) do
 			if ripple.Water.Parent == nil then
 				ripple.Part:Destroy()

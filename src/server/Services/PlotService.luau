@@ -3,6 +3,7 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local FarmConfig = require(Shared:WaitForChild("Config"):WaitForChild("Farm"))
@@ -38,7 +39,43 @@ local function findPlot(slot: Instance, plotIndex: number): BasePart?
 	return nil
 end
 
-local function positionCharacter(player: Player, character: Model, slot: Instance)
+local function getSeedShopSpawnCFrame(): CFrame?
+	local environment = Workspace:FindFirstChild("KingdomPhase2Environment")
+	local approach = environment and environment:FindFirstChild("SeedShopApproach")
+	local shop = environment and environment:FindFirstChild("SeedShop")
+	if approach == nil or not approach:IsA("BasePart") or shop == nil or not shop:IsA("Model") then
+		warn("[PlotService] SeedShopApproach or SeedShop is missing; using the farm plot spawn")
+		return nil
+	end
+
+	local shopPosition = shop:GetPivot().Position
+	local direction = Vector3.new(
+		shopPosition.X - approach.Position.X,
+		0,
+		shopPosition.Z - approach.Position.Z
+	)
+	if direction.Magnitude < 0.01 then
+		warn("[PlotService] SeedShopApproach does not point toward the SeedShop; using the farm plot spawn")
+		return nil
+	end
+	direction = direction.Unit
+
+	local spawnPosition = approach.Position
+		- direction * 10
+		+ Vector3.new(0, approach.Size.Y * 0.5 + 3, 0)
+	local lookAtPosition = Vector3.new(shopPosition.X, spawnPosition.Y, shopPosition.Z)
+	return CFrame.lookAt(spawnPosition, lookAtPosition)
+end
+
+local function positionCharacter(player: Player, character: Model, slot: Instance, initialSpawn: boolean)
+	if initialSpawn then
+		local seedShopSpawn = getSeedShopSpawnCFrame()
+		if seedShopSpawn ~= nil then
+			character:PivotTo(seedShopSpawn)
+			return
+		end
+	end
+
 	local firstPlot = plotsBySlot[slot] and plotsBySlot[slot][1]
 	if firstPlot ~= nil then
 		character:PivotTo(CFrame.new(firstPlot.Position + Vector3.new(0, 5, 0)))
@@ -104,11 +141,18 @@ local function assign(player: Player)
 	end
 
 	player:SetAttribute("FarmSlotId", slotId)
+	local hasPositionedInitialSpawn = false
+	local function positionSpawnedCharacter(character: Model)
+		local isInitialSpawn = not hasPositionedInitialSpawn
+		hasPositionedInitialSpawn = true
+		positionCharacter(player, character, assignedSlot, isInitialSpawn)
+	end
+
 	characterConnections[player] = player.CharacterAdded:Connect(function(character)
-		positionCharacter(player, character, assignedSlot)
+		positionSpawnedCharacter(character)
 	end)
 	if player.Character ~= nil then
-		positionCharacter(player, player.Character, assignedSlot)
+		positionSpawnedCharacter(player.Character)
 	end
 end
 
