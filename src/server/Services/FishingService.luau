@@ -23,8 +23,9 @@ type FishingStation = {
 	Water: BasePart,
 }
 type FishingPhase = "Waiting" | "CatchReady" | "Catching"
-type FishingPose = "Pull" | "Take" | "Place" | "Rest"
+type FishingPose = "Idle" | "Pull" | "Take" | "Place" | "Rest"
 type FishingSession = {
+	Player: Player,
 	Station: FishingStation,
 	Humanoid: Humanoid,
 	Character: Model,
@@ -37,8 +38,6 @@ type FishingSession = {
 	VisualFish: Model?,
 	AnimationPrepared: boolean,
 	BobberRestPivot: CFrame,
-	ArmBases: { [Motor6D]: CFrame },
-	ArmTweens: { Tween },
 }
 
 local FishingService = {}
@@ -479,18 +478,23 @@ local function rollFish(): string
 	return "Minnow"
 end
 
-local function prepareFishingAnimation(session: FishingSession): boolean
+local function prepareFishingAnimation(session: FishingSession)
 	if session.AnimationPrepared then
-		return true
+		return
 	end
 	session.AnimationPrepared = true
 
 	local foundRightShoulder = false
+	local foundConstraintShoulder = false
 	for _, descendant in session.Character:GetDescendants() do
+		local jointName = string.lower(string.gsub(descendant.Name, " ", ""))
+		if descendant:IsA("AnimationConstraint") then
+			foundConstraintShoulder = foundConstraintShoulder or jointName == "rightshoulder"
+			continue
+		end
 		if not descendant:IsA("Motor6D") then
 			continue
 		end
-		local jointName = string.lower(string.gsub(descendant.Name, " ", ""))
 		if jointName == "waist"
 			or jointName == "rightshoulder"
 			or jointName == "leftshoulder"
@@ -499,109 +503,26 @@ local function prepareFishingAnimation(session: FishingSession): boolean
 			or jointName == "rightwrist"
 			or jointName == "leftwrist"
 		then
-			session.ArmBases[descendant] = descendant.C0
 			foundRightShoulder = foundRightShoulder or jointName == "rightshoulder"
 		end
 	end
 
-	if not foundRightShoulder then
+	if not foundRightShoulder and not foundConstraintShoulder then
 		warn(string.format(
-			"[Fishing] No right shoulder Motor6D found for %s; using fish-and-hook catch visuals",
+			"[Fishing] No compatible right shoulder joint found for %s; using fish-and-hook catch visuals",
 			session.Character.Name
 		))
 	end
-	return true
-end
-
-local function fishingPoseOffset(joint: Motor6D, pose: FishingPose): CFrame
-	local jointName = string.lower(string.gsub(joint.Name, " ", ""))
-	if pose == "Pull" then
-		if jointName == "waist" then
-			return CFrame.Angles(math.rad(10), 0, 0)
-		elseif jointName == "rightshoulder" then
-			return CFrame.Angles(math.rad(-46), 0, math.rad(-28))
-		elseif jointName == "leftshoulder" then
-			return CFrame.Angles(math.rad(-32), 0, math.rad(20))
-		elseif jointName == "rightelbow" then
-			return CFrame.Angles(math.rad(-68), 0, 0)
-		elseif jointName == "leftelbow" then
-			return CFrame.Angles(math.rad(-54), 0, 0)
-		elseif jointName == "rightwrist" then
-			return CFrame.Angles(math.rad(-8), 0, math.rad(-12))
-		elseif jointName == "leftwrist" then
-			return CFrame.Angles(math.rad(8), 0, math.rad(12))
-		end
-	elseif pose == "Take" then
-		if jointName == "waist" then
-			return CFrame.Angles(math.rad(3), 0, 0)
-		elseif jointName == "rightshoulder" then
-			return CFrame.Angles(math.rad(-30), 0, math.rad(-18))
-		elseif jointName == "leftshoulder" then
-			return CFrame.Angles(math.rad(-38), 0, math.rad(26))
-		elseif jointName == "rightelbow" then
-			return CFrame.Angles(math.rad(-52), 0, 0)
-		elseif jointName == "leftelbow" then
-			return CFrame.Angles(math.rad(-68), 0, 0)
-		elseif jointName == "rightwrist" then
-			return CFrame.Angles(math.rad(8), 0, math.rad(-8))
-		elseif jointName == "leftwrist" then
-			return CFrame.Angles(math.rad(-10), 0, math.rad(14))
-		end
-	elseif pose == "Place" then
-		if jointName == "waist" then
-			return CFrame.Angles(math.rad(-12), 0, 0)
-		elseif jointName == "rightshoulder" then
-			return CFrame.Angles(math.rad(-20), 0, math.rad(-8))
-		elseif jointName == "leftshoulder" then
-			return CFrame.Angles(math.rad(-40), 0, math.rad(38))
-		elseif jointName == "rightelbow" then
-			return CFrame.Angles(math.rad(-40), 0, 0)
-		elseif jointName == "leftelbow" then
-			return CFrame.Angles(math.rad(-48), 0, 0)
-		elseif jointName == "rightwrist" then
-			return CFrame.Angles(math.rad(2), 0, math.rad(-4))
-		elseif jointName == "leftwrist" then
-			return CFrame.Angles(math.rad(14), 0, math.rad(22))
-		end
-	end
-	return CFrame.new()
 end
 
 local function startFishingMotion(session: FishingSession, pose: FishingPose, duration: number)
-	for _, tween in session.ArmTweens do
-		tween:Cancel()
-	end
-	table.clear(session.ArmTweens)
-
-	for joint, restC0 in pairs(session.ArmBases) do
-		if joint.Parent == nil then
-			continue
-		end
-		local targetC0 = restC0
-		if pose ~= "Rest" then
-			targetC0 = restC0 * fishingPoseOffset(joint, pose)
-		end
-		local tween = TweenService:Create(
-			joint,
-			TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut),
-			{ C0 = targetC0 }
-		)
-		table.insert(session.ArmTweens, tween)
-		tween:Play()
-	end
+	session.Player:SetAttribute("FishingAnimationDuration", duration)
+	session.Player:SetAttribute("FishingAnimationPose", pose)
 end
 
 local function resetFishingMotion(session: FishingSession)
-	for _, tween in session.ArmTweens do
-		tween:Cancel()
-	end
-	table.clear(session.ArmTweens)
-	for joint, restC0 in pairs(session.ArmBases) do
-		if joint.Parent ~= nil then
-			joint.C0 = restC0
-		end
-	end
-	table.clear(session.ArmBases)
+	session.Player:SetAttribute("FishingAnimationDuration", 0.35)
+	session.Player:SetAttribute("FishingAnimationPose", "Idle")
 end
 
 local function tweenModelPivot(model: Model, goal: CFrame, duration: number, onChanged: (() -> ())?): boolean
@@ -648,9 +569,7 @@ local function destroyVisualFish(session: FishingSession)
 end
 
 local function runCatchSequence(player: Player, session: FishingSession, fishId: string): boolean
-	if not prepareFishingAnimation(session) then
-		return false
-	end
+	prepareFishingAnimation(session)
 
 	local rightHand = session.Character:FindFirstChild("RightHand") or session.Character:FindFirstChild("Right Arm")
 	if rightHand == nil or not rightHand:IsA("BasePart") then
@@ -738,6 +657,8 @@ local function stopSession(player: Player)
 	session.Rod:Destroy()
 	session.Bobber:Destroy()
 	player:SetAttribute("FishingActive", false)
+	player:SetAttribute("FishingAnimationPose", nil)
+	player:SetAttribute("FishingAnimationDuration", nil)
 
 	local data = DataService:GetData(player)
 	if data ~= nil then
@@ -942,6 +863,7 @@ local function startSession(player: Player, seat: Seat)
 	local bobber = createBobber(spot, rodTip)
 	local bobberRestPivot = bobber:GetPivot()
 	local session: FishingSession = {
+		Player = player,
 		Station = {
 			Seat = seat,
 			Tub = tub,
@@ -958,10 +880,10 @@ local function startSession(player: Player, seat: Seat)
 		VisualFish = nil,
 		AnimationPrepared = false,
 		BobberRestPivot = bobberRestPivot,
-		ArmBases = {},
-		ArmTweens = {},
 	}
 	activeSessions[player] = session
+	player:SetAttribute("FishingAnimationDuration", 0.35)
+	player:SetAttribute("FishingAnimationPose", "Idle")
 	player:SetAttribute("FishingActive", true)
 	refreshTub(tub, player, nil)
 	sendState(player)

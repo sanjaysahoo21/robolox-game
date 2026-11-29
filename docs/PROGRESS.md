@@ -84,6 +84,7 @@ Update after every task. Agent: tick `[x]`, add one line of notes. Humans: tick 
 - [ ] P10-H2 Launch checklist
 
 ## Notes from agent sessions
+- 2026-11-29 — Fishing character motion — Added client-side pose animation for Motor6D and AnimationConstraint rigs, including subtle seated idle movement and a left-hand fish handoff/place motion. Studio Play loaded the controller, showed non-identity idle joint transforms, and completed a catch into the tub; Team Create saved as version 161.
 - 2026-11-29 — Guaranteed fishing catches — Reproduced the slipped-fish message: the active avatar uses AnimationConstraint joints, while the fishing animation required a right-shoulder Motor6D. Fish catches are now awarded to the tub even when the visual sequence cannot complete; non-Motor6D rigs continue with hook/fish visuals. Studio Play verified a Catch advancing the tub to 1/5 and showing Collect without the slip-off message; Team Create saved as version 159.
 (Agent appends: date, task, what changed, open items "Needs human")
 - 2026-11-29 — Inventory icon-grid UI — Replaced item rows with two-column icon tiles grouped by category, retaining counts, capacities, the fishing log, tool details, and the Bicycle Ride/Walk action. Pinned Rojo build and whitespace checks pass. Needs human: sync and review the layout in Studio; gameplay testing remains deferred until all planned phases are implemented.
