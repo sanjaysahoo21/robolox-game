@@ -75,7 +75,7 @@ Spec: `docs/farming.md` section 10.
 
 | ID | Owner | Task | Acceptance |
 |---|---|---|---|
-| DF-01 | [AI] | Shared 20-minute visible day cycle and stable in-game day ID | Lighting reaches 06:00 dawn each cycle; servers agree on day ID |
+| DF-01 | [AI] | Shared 60-minute visible day cycle and stable in-game day ID | Lighting reaches 06:00 dawn each cycle; servers agree on day ID |
 | DF-02 | [AI] | Three-cow Dairy Yard in the Countryside world | Tagged cow models have unique stable `CowId` values |
 | DF-03 | [AI] | Persisted per-player, per-cow milking with procedural character motion | One Milk per cow per day; interrupted motions do not consume the claim |
 | DF-04 | [AI] | Milk inventory icon and interaction feedback | Milk appears in Materials; duplicate same-day collection is rejected |

@@ -46,7 +46,7 @@ Update after every task. Agent: tick `[x]`, add one line of notes. Humans: tick 
 - [ ] P4-H1 Playtest (deferred until all planned phases are implemented)
 
 ## Dairy Farm — requested addition before Phase 5
-- [x] DF-01 Shared 20-minute visible day cycle
+- [x] DF-01 Shared 60-minute visible day cycle
 - [x] DF-02 Three-cow Dairy Yard
 - [x] DF-03 Persisted per-cow milking and procedural animation
 - [x] DF-04 Milk inventory icon and interaction feedback
@@ -114,4 +114,5 @@ Update after every task. Agent: tick `[x]`, add one line of notes. Humans: tick 
 - 2026-11-30 — Farm plot sign numbering — Reindexed the twelve farm slots from the row nearest the Seed Shop, left-to-right and then away from the shop. Replaced floating camera-facing labels with SurfaceGuis attached to each sign board; the Edit viewport confirms FARM 01 is printed directly on the board. Saved Team Create version 173.
 - 2026-11-30 — Remaining sign labels attached — Converted the Fishing Yard and Welcome Arch labels from camera-facing BillboardGuis to SurfaceGuis on their sign boards. Audited the environment: all 12 farm labels and both other static sign labels are board-mounted, with no static sign BillboardGuis remaining. Moved the Welcome text clear of the arch beam. Saved Team Create version 175.
 - 2026-11-29 — Fishing motion and spawn polish — Reversed the Pull, Take, and Place arm rotations; Play checks confirmed both hands move forward during Pull and Place. Added bounded fish swimming and staggered surface jumps, disabled the fish models' conflicting scripts, and kept the fish visible at the waterline. First spawn now faces the SeedShop from SeedShopApproach; later farm respawns remain unchanged. Rojo build, whitespace check, and Studio Play checks passed. Saved Team Create version 164.
+- 2026-11-30 — Farm service startup and day-cycle recovery — Corrected a Luau syntax error that prevented FarmService from loading and blocked the FarmSync remote, which stalled client controller initialization. Slowed the synchronized day/night and in-game daily cycle from 20 to 60 minutes. Rojo build passes; restart Play to verify controller loading and the slower cycle.
 - 2026-11-30 — Development farm access — Opened all tagged farm slots for plotting. Each player's plot state is saved independently by slot and plot, and legacy farm records migrate to that player's assigned spawn slot. Rojo build and whitespace checks pass; needs Studio playtest of plots across multiple slots and separate profile persistence.

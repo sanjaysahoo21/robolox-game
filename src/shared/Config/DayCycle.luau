@@ -1,7 +1,7 @@
 --!strict
 
 local DayCycle = {
-	DayLengthSeconds = 20 * 60,
+	DayLengthSeconds = 60 * 60,
 	DawnClockTime = 6,
 	UpdateIntervalSeconds = 1,
 }

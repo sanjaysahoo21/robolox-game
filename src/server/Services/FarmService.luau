@@ -298,7 +298,7 @@ local function respond(
 	success: boolean,
 	message: string,
 	plotIndex: number?,
-	slotId: number? = nil
+	slotId: number?
 )
 	responseRemote:FireClient(player, {
 		ok = success,
@@ -552,7 +552,7 @@ end
 local function handlePump(player: Player)
 	local data = DataService:GetData(player)
 	if data == nil then
-		respond(player, "Pump", false, "Your farm is not ready yet.", nil)
+		respond(player, "Pump", false, "Your farm is not ready yet.", nil, nil)
 		return
 	end
 
@@ -564,18 +564,18 @@ local function handlePump(player: Player)
 		end
 	end
 	if not nearWell then
-		respond(player, "Pump", false, "Move closer to a Borewell.", nil)
+		respond(player, "Pump", false, "Move closer to a Borewell.", nil, nil)
 		return
 	end
 
 	updateTank(player, data)
 	if data.Farm.WaterTank.Units >= Water.TankCapacity then
-		respond(player, "Pump", false, "Your water tank is already full.", nil)
+		respond(player, "Pump", false, "Your water tank is already full.", nil, nil)
 		return
 	end
 	data.Farm.WaterTank.Units = Water.TankCapacity
 	data.Farm.WaterTank.UpdatedAt = os.time()
-	respond(player, "Pump", true, "Water tank filled.", nil)
+	respond(player, "Pump", true, "Water tank filled.", nil, nil)
 end
 
 local function isNearSeedShop(player: Player): boolean
@@ -591,15 +591,15 @@ local function handleBuySeeds(player: Player, cropId: string, currencyName: stri
 	local data = DataService:GetData(player)
 	local cropConfig = getCropConfig(cropId)
 	if data == nil or cropConfig == nil then
-		respond(player, "BuySeeds", false, "That seed is not available.", nil)
+		respond(player, "BuySeeds", false, "That seed is not available.", nil, nil)
 		return
 	end
 	if not isNearSeedShop(player) then
-		respond(player, "BuySeeds", false, "Move closer to the Seed Shop.", nil)
+		respond(player, "BuySeeds", false, "Move closer to the Seed Shop.", nil, nil)
 		return
 	end
 	if not isUnlocked(player, cropId) then
-		respond(player, "BuySeeds", false, "Reach the required level to unlock this seed.", nil)
+		respond(player, "BuySeeds", false, "Reach the required level to unlock this seed.", nil, nil)
 		return
 	end
 	local cost = if currencyName == "Diamonds" then cropConfig.DiamondSeedCost else cropConfig.SeedCost
@@ -609,7 +609,7 @@ local function handleBuySeeds(player: Player, cropId: string, currencyName: stri
 		else CurrencyService:TrySpendCoins(player, cost, reason)
 	if not spent then
 		local currencyLabel = if currencyName == "Diamonds" then "Diamonds" else "Coins"
-		respond(player, "BuySeeds", false, "You do not have enough " .. currencyLabel .. ".", nil)
+		respond(player, "BuySeeds", false, "You do not have enough " .. currencyLabel .. ".", nil, nil)
 		return
 	end
 	if not InventoryService:Add(player, "Seeds", cropId, 1) then
@@ -622,11 +622,11 @@ local function handleBuySeeds(player: Player, cropId: string, currencyName: stri
 		local message = if refunded
 			then "The seed could not be stored. Your currency was refunded."
 			else "The seed could not be stored and the refund failed. Please contact support."
-		respond(player, "BuySeeds", false, message, nil)
+		respond(player, "BuySeeds", false, message, nil, nil)
 		return
 	end
 
-	respond(player, "BuySeeds", true, cropId .. " seed added to your seed pouch.", nil)
+	respond(player, "BuySeeds", true, cropId .. " seed added to your seed pouch.", nil, nil)
 end
 
 local function addPrompt(target: Instance, promptType: string, actionText: string, objectText: string)

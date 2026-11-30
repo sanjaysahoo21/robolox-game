@@ -3,7 +3,7 @@
 ## 1. Principles
 
 1. **Server-authoritative.** Clients send intentions; the server decides.
-2. **One place, multiple islands.** A single Roblox place contains Countryside, Player Island slots and (later) Town Island. Travel is an in-place transition, not a Teleport.
+2. **Isolated play, shared showcases.** Each player has their own Countryside, hillside, and town-building island; multiplayer is for visiting another player's town island.
 3. **Data-driven.** Crops, fish, ores, pieces, tools, products are config tables. Adding content should not need new code.
 4. **Timestamps over timers.**
 5. **Fail soft.** Missing world objects or failed DataStore calls log a clear message and degrade safely.
@@ -56,8 +56,8 @@ Code finds world objects via `CollectionService` tags and attributes, listed in 
 
 ## 5. Islands, slots and travel
 
-- **Countryside** is shared in each server. During development, players can use any farm slot; farm progress is stored per player and per slot/plot, never shared between profiles.
-- **Player Island slots:** the world has N identical slot anchors (`IslandSlot` tag). `IslandService` assigns a free slot when a player joins and loads their saved layout into it. Others can see it (read-only).
+- **Private gameplay:** each player's Countryside, hillside, and empty town island are isolated; farm, inventory, and world progress are stored separately per player.
+- **Town showcasing:** other players can visit a player's town island in read-only mode. The visit/showcase flow is planned for a later phase.
 - **Travel:** `TravelService` handles `RequestTravel(destination)` from a `Dock`. Server validates distance and cooldown, then moves the character to the destination anchor. Client shows a short fade and a boat animation (optional).
 - **Server size:** start with 12 players. Slot count equals max players.
 - **StreamingEnabled** on. Keep each island's part count within the budget in section 8.

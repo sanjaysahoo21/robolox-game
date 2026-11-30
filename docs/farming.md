@@ -76,7 +76,7 @@ Seeds are bought with Coins at a **Seed Shop** (counter near farm, tagged `SeedS
 ## 9. Dairy Farm
 
 - The shared Countryside Dairy Yard is placed beside the Seed Shop and measures 90 by 76 studs. Its three cows use the user's rigged Cow model from Farm Plot 10, with its behavior, animation, and moo-sound scripts preserved. Each cow has a stable ID and milking prompt. Roaming is limited around each home point, and transparent collision-group barriers close the yard perimeter (including the open gate) to cows while still letting players pass.
-- The visible server day lasts 20 minutes and begins at 06:00. A cow can be milked any time after dawn until the next dawn; missed days do not accumulate extra milk.
+- The visible server day lasts 60 minutes and begins at 06:00. A cow can be milked any time after dawn until the next dawn; missed days do not accumulate extra milk.
 - Approach a cow and use its **Milk** prompt. The server validates profile state, distance, and the per-cow daily limit. A four-second procedural animation bends the player's body and moves both arms/hands; it supports both legacy `Motor6D` rigs and modern `AnimationConstraint` rigs and is rendered on every client.
 - After the sequence completes, one `Milk` item per cow is added to `Inventory.Materials`. Interrupted sequences do not consume the daily claim. Milk sells at the Trading Post for 5 Coins each; crafting is outside the current scope.
 - `Dairy.LastMilkedDay[cowId]` persists the per-player daily limit. The server day ID is derived from the shared configured cycle so it is consistent across servers and rejoins.
