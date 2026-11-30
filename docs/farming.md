@@ -10,7 +10,7 @@ Loop: **Till → Water soil → Prepare → Plant → Water crop → Grow → Ha
 
 | State | Meaning | Allowed action → next state |
 |---|---|---|
-| `Empty` | Grass cell, not used (not stored, missing entry) | Equip Plot Hoe from Inventory and activate nearby → `Tilled` |
+| `Empty` | Grass cell, not used (not stored, missing entry) | Equip Plot Hoe from HUD or Inventory and activate nearby → `Tilled` |
 | `Tilled` | Soil has not been watered | Water soil → `Preparing` |
 | `Preparing` | Watered soil; `PreparationReadyAt = PreparationStartedAt + 5 minutes` | Time passes → `Prepared` (derived, not stored) |
 | `Prepared` | Soil is ready for seeds | Plant(cropId) → `Planted` |
@@ -20,7 +20,8 @@ Loop: **Till → Water soil → Prepare → Plant → Water crop → Grow → Ha
 
 Rules:
 - Tilling requires the equipped Plot Hoe; the server checks that the farm slot and plot exist and that the player is within interaction range.
-- Tap the Plot Hoe tile in Inventory to equip or unequip it. Activating it on an available grass tile plays the tilling animation.
+- Use the Plot Hoe HUD icon or its Inventory tile to equip or unequip it. Activating it on an available grass tile plays the tilling animation.
+- The equipped Hoe shows a compact guide to the next plot. Plot prompts directly till, water, or harvest when appropriate; `Prepared` plots open seed selection. If the tank is empty, guidance points toward a Borewell.
 - Watering tilled soil consumes one tank unit and starts a persisted five-minute preparation timer. Seeds cannot be planted until it finishes.
 - After planting, water the crop separately to start crop growth. Stage progress = `(now - WateredAt) / growTime`.
 - `Ready` is derived on read (`now >= ReadyAt`); no server-side ticking timers.

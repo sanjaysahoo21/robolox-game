@@ -32,7 +32,8 @@ local remotes = {
 	RequestBuySeeds = SharedNet.GetRemoteEvent("RequestBuySeeds"),
 }
 
-type View = "Closed" | "Plot" | "SeedShop" | "Borewell"
+type View = "Closed" | "Plot" | "SeedShop"
+type GuideAction = "None" | "Water" | "Pump" | "Harvest"
 type Visual = {
 	Signature: string,
 	Model: Model,
@@ -64,7 +65,18 @@ local statusLabel: TextLabel? = nil
 local actionList: ScrollingFrame? = nil
 local plotGuide: Frame? = nil
 local plotGuideLabel: TextLabel? = nil
+local plotGuideActionButton: TextButton? = nil
 local plotHighlight: Highlight? = nil
+local plotTargetMarker: BillboardGui? = nil
+local plotTargetMarkerLabel: TextLabel? = nil
+local guideAction: GuideAction = "None"
+local guideActionSlotId: number? = nil
+local guideActionPlotIndex: number? = nil
+local transientGuideText = ""
+local transientGuideExpiresAt = 0
+local transientGuideTarget: BasePart? = nil
+local guideFeedback = ""
+local guideFeedbackExpiresAt = 0
 local connectedPrompts: { [ProximityPrompt]: boolean } = {}
 local connectedTools: { [Tool]: boolean } = {}
 local visuals: { [string]: Visual } = {}
@@ -291,6 +303,7 @@ local function sendPlotAction(stage: string, slotId: number, plotIndex: number)
 	elseif stage == "Ready" then
 		remotes.RequestHarvest:FireServer(slotId, plotIndex)
 	end
+	closeMenu()
 end
 
 local function renderPlotMenu()
@@ -399,33 +412,11 @@ local function renderSeedShop()
 	updateStatus()
 end
 
-local function renderBorewell()
-	if panel == nil or titleLabel == nil then
-		return
-	end
-	panel.Visible = true
-	activeView = "Borewell"
-	selectedPlotIndex = nil
-	selectedPlotSlotId = nil
-	clearButtons()
-	titleLabel.Text = "Borewell"
-
-	local units = if snapshot ~= nil then snapshot.WaterUnits else 0
-	local capacity = if snapshot ~= nil then snapshot.WaterCapacity else Water.TankCapacity
-	makeButton(string.format("Pump  -  %d / %d", units, capacity), units < capacity, function()
-		remotes.RequestPump:FireServer()
-	end, "Water")
-	makeButton("Close", true, closeMenu)
-	updateStatus()
-end
-
 local function renderActiveView()
 	if activeView == "Plot" then
 		renderPlotMenu()
 	elseif activeView == "SeedShop" then
 		renderSeedShop()
-	elseif activeView == "Borewell" then
-		renderBorewell()
 	end
 end
 
@@ -509,6 +500,96 @@ local function countMadePlots(slotId: number): number
 	return count
 end
 
+local function getBorewellPart(instance: Instance): BasePart?
+	if instance:IsA("BasePart") then
+		return instance
+	elseif instance:IsA("Model") and instance.PrimaryPart ~= nil then
+		return instance.PrimaryPart
+	end
+	return instance:FindFirstChildWhichIsA("BasePart", true)
+end
+
+local function getNearestBorewell(root: BasePart): (BasePart?, number?)
+	local nearestPart: BasePart? = nil
+	local nearestDistance = math.huge
+	for _, borewell in CollectionService:GetTagged(Tags.Borewell) do
+		local part = getBorewellPart(borewell)
+		if part ~= nil then
+			local distance = (part.Position - root.Position).Magnitude
+			if distance < nearestDistance then
+				nearestPart = part
+				nearestDistance = distance
+			end
+		end
+	end
+	return nearestPart, if nearestPart ~= nil then nearestDistance else nil
+end
+
+local function getScreenDirection(target: BasePart): string
+	local camera = Workspace.CurrentCamera
+	if camera == nil then
+		return "nearby"
+	end
+	local screenPosition = camera:WorldToViewportPoint(target.Position)
+	local center = camera.ViewportSize * 0.5
+	local horizontalOffset = screenPosition.X - center.X
+	local verticalOffset = screenPosition.Y - center.Y
+	if screenPosition.Z < 0 then
+		horizontalOffset = -horizontalOffset
+		verticalOffset = -verticalOffset
+	end
+	if math.abs(horizontalOffset) < 35 and math.abs(verticalOffset) < 35 then
+		return "straight ahead"
+	end
+
+	local horizontal = if horizontalOffset < 0 then "left" else "right"
+	local vertical = if verticalOffset < 0 then "ahead" else "behind"
+	if math.abs(horizontalOffset) > math.abs(verticalOffset) * 1.4 then
+		return horizontal
+	elseif math.abs(verticalOffset) > math.abs(horizontalOffset) * 1.4 then
+		return vertical
+	end
+	return vertical .. " and to your " .. horizontal
+end
+
+local function setGuideAction(
+	action: GuideAction,
+	label: string,
+	enabled: boolean,
+	slotId: number?,
+	plotIndex: number?
+)
+	guideAction = action
+	guideActionSlotId = slotId
+	guideActionPlotIndex = plotIndex
+	if plotGuideLabel ~= nil then
+		plotGuideLabel.Size = if action == "None" then UDim2.new(1, -20, 1, 0) else UDim2.new(1, -96, 1, 0)
+	end
+	if plotGuideActionButton == nil then
+		return
+	end
+	plotGuideActionButton.Visible = action ~= "None"
+	plotGuideActionButton.Active = enabled
+	plotGuideActionButton.AutoButtonColor = enabled
+	plotGuideActionButton.BackgroundColor3 = if enabled
+		then Color3.fromRGB(77, 142, 87)
+		else Color3.fromRGB(91, 101, 90)
+	plotGuideActionButton.Text = label
+end
+
+local function updatePlotPromptAction(plot: BasePart, stage: string)
+	local actionText = if stage == "Empty" then "Till"
+		elseif stage == "Tilled" or stage == "Planted" then "Water"
+		elseif stage == "Prepared" then "Plant"
+		elseif stage == "Ready" then "Harvest"
+		else "Check"
+	for _, descendant in plot:GetDescendants() do
+		if descendant:IsA("ProximityPrompt") and descendant:GetAttribute("FarmPromptType") == "Plot" then
+			descendant.ActionText = actionText
+		end
+	end
+end
+
 local function updatePlotGuide()
 	if plotGuide == nil or plotGuideLabel == nil then
 		return
@@ -516,50 +597,188 @@ local function updatePlotGuide()
 	local character = player.Character
 	local equippedTool = if character ~= nil then character:FindFirstChild(PLOT_HOE_TOOL_NAME) else nil
 	local isEquipped = equippedTool ~= nil and equippedTool:IsA("Tool")
-	plotGuide.Visible = isEquipped
-	if plotHighlight == nil then
+	local showingTransientHint = os.clock() < transientGuideExpiresAt and transientGuideText ~= ""
+	local showingFeedback = os.clock() < guideFeedbackExpiresAt and guideFeedback ~= ""
+	if not isEquipped and not showingTransientHint and not showingFeedback then
+		plotGuide.Visible = false
+		setGuideAction("None", "", false, nil, nil)
+		if plotHighlight ~= nil then
+			plotHighlight.Enabled = false
+			plotHighlight.Adornee = nil
+		end
+		if plotTargetMarker ~= nil then
+			plotTargetMarker.Enabled = false
+			plotTargetMarker.Adornee = nil
+		end
 		return
 	end
-	plotHighlight.Enabled = false
-	if not isEquipped then
-		plotHighlight.Adornee = nil
+	plotGuide.Visible = true
+	if not isEquipped and showingTransientHint then
+		plotGuideLabel.Text = transientGuideText
+		if plotHighlight ~= nil then
+			plotHighlight.Adornee = transientGuideTarget
+			plotHighlight.Enabled = transientGuideTarget ~= nil
+		end
+		if plotTargetMarker ~= nil then
+			plotTargetMarker.Adornee = transientGuideTarget
+			plotTargetMarker.Enabled = transientGuideTarget ~= nil
+		end
+		if plotTargetMarkerLabel ~= nil then
+			plotTargetMarkerLabel.Text = "NEXT STEP"
+		end
+		setGuideAction("None", "", false, nil, nil)
+		return
+	end
+	if not isEquipped and showingFeedback then
+		plotGuideLabel.Text = guideFeedback
+		if plotHighlight ~= nil then
+			plotHighlight.Enabled = false
+			plotHighlight.Adornee = nil
+		end
+		if plotTargetMarker ~= nil then
+			plotTargetMarker.Enabled = false
+			plotTargetMarker.Adornee = nil
+		end
+		setGuideAction("None", "", false, nil, nil)
 		return
 	end
 	if snapshot == nil then
-		plotGuideLabel.Text = "Your farm is loading."
-		plotHighlight.Adornee = nil
+		plotGuideLabel.Text = "Loading your farm..."
+		setGuideAction("None", "", false, nil, nil)
+		if plotHighlight ~= nil then
+			plotHighlight.Enabled = false
+			plotHighlight.Adornee = nil
+		end
+		if plotTargetMarker ~= nil then
+			plotTargetMarker.Enabled = false
+			plotTargetMarker.Adornee = nil
+		end
 		return
 	end
 
 	local slotId, index, plot, distance, stage = getGuidedPlot()
-	plotHighlight.Adornee = plot
-	plotHighlight.Enabled = plot ~= nil
-	if index == nil or slotId == nil then
-		plotGuideLabel.Text = "No farm plots are available right now."
-	elseif distance ~= nil and distance > FarmConfig.InteractionRange then
-		plotGuideLabel.Text = string.format("Plot Hoe  ·  Move closer to Farm %d, Plot %d.", slotId, index)
+	if plot ~= nil and stage ~= nil then
+		updatePlotPromptAction(plot, stage)
+	end
+	local markerTarget = plot
+	local markerText = if stage == "Empty" then "TILL"
+		elseif stage == "Tilled" or stage == "Planted" then "WATER"
+		elseif stage == "Prepared" then "PLANT"
+		elseif stage == "Ready" then "HARVEST"
+		elseif stage == "Preparing" then "PREPARING"
+		elseif stage == "Growing" then "GROWING"
+		else "PLOT"
+	local instruction = "No farm plots are available."
+	local action: GuideAction = "None"
+	local actionLabel = ""
+	local actionEnabled = false
+	local actionSlotId: number? = nil
+	local actionPlotIndex: number? = nil
+
+	if plot == nil or index == nil or slotId == nil or stage == nil then
+		setGuideAction("None", "", false, nil, nil)
 	else
-		local preparationText = ""
-		if stage == "Preparing" then
+		local waterUnits = if snapshot ~= nil then snapshot.WaterUnits else 0
+		if (stage == "Tilled" or stage == "Planted") and waterUnits < 1 then
+			local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
+			local borewellPart: BasePart? = nil
+			local borewellDistance: number? = nil
+			if root ~= nil and root:IsA("BasePart") then
+				borewellPart, borewellDistance = getNearestBorewell(root)
+			end
+			markerTarget = borewellPart
+			markerText = "REFILL"
+			instruction = if borewellPart ~= nil
+				then string.format(
+					"Farm %d · Plot %d needs water. The Borewell is %s.",
+					slotId,
+					index,
+					getScreenDirection(borewellPart)
+				)
+				else string.format("Farm %d · Plot %d needs water, but no Borewell is available.", slotId, index)
+			if borewellPart ~= nil and borewellDistance ~= nil then
+				action = "Pump"
+				actionLabel = "PUMP"
+				actionEnabled = borewellDistance <= FarmConfig.InteractionRange
+			end
+		elseif distance ~= nil and distance > FarmConfig.InteractionRange then
+			instruction = string.format(
+				"Move %s toward highlighted Farm %d · Plot %d.",
+				getScreenDirection(plot),
+				slotId,
+				index
+			)
+			if stage == "Tilled" or stage == "Planted" then
+				action = "Water"
+				actionLabel = "WATER"
+			end
+		elseif stage == "Empty" then
+			instruction = string.format(
+				"Farm %d · Plot %d · Hoe this grass (%d/%d made).",
+				slotId,
+				index,
+				countMadePlots(slotId),
+				snapshot.PlotsOwned
+			)
+		elseif stage == "Tilled" then
+			instruction = string.format("Farm %d · Plot %d · Tap WATER to pour (%d left).", slotId, index, waterUnits)
+			action = "Water"
+			actionLabel = "WATER"
+			actionEnabled = true
+			actionSlotId = slotId
+			actionPlotIndex = index
+		elseif stage == "Planted" then
+			instruction = string.format("Farm %d · Plot %d · Tap WATER for the crop (%d left).", slotId, index, waterUnits)
+			action = "Water"
+			actionLabel = "WATER"
+			actionEnabled = true
+			actionSlotId = slotId
+			actionPlotIndex = index
+		elseif stage == "Preparing" then
 			local plotData = currentPlotData(slotId, index)
 			local readyAt = if plotData ~= nil then plotData.PreparationReadyAt else nil
 			local remaining = if typeof(readyAt) == "number"
 				then readyAt - (os.time() + serverTimeOffset)
 				else FarmConfig.PlotPreparationTimeSeconds
-			preparationText = "Soil prep: " .. formatRemainingTime(remaining) .. "."
+			instruction = string.format("Farm %d · Plot %d · Soil ready in %s.", slotId, index, formatRemainingTime(remaining))
+		elseif stage == "Prepared" then
+			instruction = string.format("Farm %d · Plot %d · Use the prompt to choose a seed.", slotId, index)
+		elseif stage == "Ready" then
+			instruction = string.format("Farm %d · Plot %d · Crop ready to harvest.", slotId, index)
+			action = "Harvest"
+			actionLabel = "HARVEST"
+			actionEnabled = true
+			actionSlotId = slotId
+			actionPlotIndex = index
+		elseif stage == "Growing" then
+			instruction = string.format("Farm %d · Plot %d · Crop is growing; return when ready.", slotId, index)
 		end
-		local madePlots = countMadePlots(slotId)
-		local instructions = if stage == "Empty"
-			then string.format("Activate to till grass (%d/%d made).", madePlots, snapshot.PlotsOwned)
-			elseif stage == "Tilled" then "Use the plot prompt to water the soil."
-			elseif stage == "Preparing" then preparationText
-			elseif stage == "Prepared" then "Use the plot prompt to plant a seed."
-			elseif stage == "Planted" then "Use the plot prompt to water the crop."
-			elseif stage == "Growing" then "Crop growing; return when it is ready."
-			elseif stage == "Ready" then "Use the plot prompt to harvest."
-			else "Follow the plot prompt."
-		plotGuideLabel.Text = string.format("Plot Hoe  ·  Farm %d, Plot %d  ·  %s", slotId, index, instructions)
 	end
+
+	if plotHighlight ~= nil then
+		plotHighlight.Adornee = markerTarget
+		plotHighlight.Enabled = markerTarget ~= nil
+	end
+	if plotTargetMarker ~= nil then
+		plotTargetMarker.Adornee = markerTarget
+		plotTargetMarker.Enabled = markerTarget ~= nil
+	end
+	if plotTargetMarkerLabel ~= nil then
+		plotTargetMarkerLabel.Text = markerText
+	end
+	if showingFeedback then
+		plotGuideLabel.Text = guideFeedback
+	else
+		plotGuideLabel.Text = instruction
+	end
+	setGuideAction(action, actionLabel, actionEnabled, actionSlotId, actionPlotIndex)
+end
+
+local function showGuideHint(text: string, target: BasePart?, duration: number)
+	transientGuideText = text
+	transientGuideExpiresAt = os.clock() + duration
+	transientGuideTarget = target
+	updatePlotGuide()
 end
 
 local function stopTillingAnimation()
@@ -672,12 +891,33 @@ local function connectPlotHoe(instance: Instance)
 		if stage == "Empty" then
 			playTillingAnimation()
 			remotes.RequestTill:FireServer(slotId, plotIndex)
-		else
+		elseif stage == "Tilled" or stage == "Planted" then
+			if snapshot ~= nil and snapshot.WaterUnits < 1 then
+				local character = player.Character
+				local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
+				local borewellPart: BasePart? = nil
+				if root ~= nil and root:IsA("BasePart") then
+					borewellPart = getNearestBorewell(root)
+				end
+				local hint = if borewellPart ~= nil
+					then "Your water tank is empty. The Borewell is " .. getScreenDirection(borewellPart) .. "."
+					else "Your water tank is empty, but no Borewell is available."
+				showGuideHint(hint, borewellPart, 5)
+			else
+				remotes.RequestWater:FireServer(slotId, plotIndex)
+				closeMenu()
+			end
+		elseif stage == "Ready" then
+			remotes.RequestHarvest:FireServer(slotId, plotIndex)
+			closeMenu()
+		elseif stage == "Prepared" then
 			selectedPlotIndex = plotIndex
 			selectedPlotSlotId = slotId
 			plotAccessMessage = nil
 			lastMessage = ""
 			renderPlotMenu()
+		else
+			showGuideHint("This plot is still being prepared or grown. Follow its progress above.", nil, 4)
 		end
 	end)
 	if player.Character == instance.Parent then
@@ -1065,14 +1305,55 @@ local function openPrompt(prompt: ProximityPrompt)
 				plotAccessMessage = nil
 			end
 			lastMessage = ""
-			renderPlotMenu()
+			if plotAccessMessage ~= nil or selectedPlotSlotId == nil or snapshot == nil then
+				renderPlotMenu()
+				return
+			end
+
+			local stage = getLocalStage(currentPlotData(selectedPlotSlotId, index))
+			local plotPart = if plot ~= nil then getBorewellPart(plot) else nil
+			if stage == "Empty" then
+				local character = player.Character
+				local equippedTool = if character ~= nil then character:FindFirstChild(PLOT_HOE_TOOL_NAME) else nil
+				if equippedTool == nil or not equippedTool:IsA("Tool") then
+					showGuideHint("Equip the Plot Hoe using its toolbar icon, then till this grass.", plotPart, 5)
+				else
+					playTillingAnimation()
+					remotes.RequestTill:FireServer(selectedPlotSlotId, index)
+					closeMenu()
+				end
+			elseif stage == "Tilled" or stage == "Planted" then
+				if snapshot.WaterUnits < 1 then
+					local character = player.Character
+					local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
+					local borewellPart: BasePart? = nil
+					if root ~= nil and root:IsA("BasePart") then
+						borewellPart = getNearestBorewell(root)
+					end
+					local hint = if borewellPart ~= nil
+						then "Your water tank is empty. The Borewell is " .. getScreenDirection(borewellPart) .. "."
+						else "Your water tank is empty, but no Borewell is available."
+					showGuideHint(hint, borewellPart, 5)
+				else
+					remotes.RequestWater:FireServer(selectedPlotSlotId, index)
+					closeMenu()
+				end
+			elseif stage == "Ready" then
+				remotes.RequestHarvest:FireServer(selectedPlotSlotId, index)
+				closeMenu()
+			elseif stage == "Prepared" then
+				renderPlotMenu()
+			else
+				showGuideHint("This plot is still being prepared or grown. Follow its progress above.", plotPart, 4)
+			end
 		end
 	elseif promptType == "SeedShop" then
 		lastMessage = ""
 		renderSeedShop()
 	elseif promptType == "Borewell" then
 		lastMessage = ""
-		renderBorewell()
+		remotes.RequestPump:FireServer()
+		closeMenu()
 	end
 end
 
@@ -1122,16 +1403,17 @@ local function createInterface()
 	guide.Name = "PlotToolGuide"
 	guide.AnchorPoint = Vector2.new(0.5, 0)
 	guide.Position = UDim2.new(0.5, 0, 0.075, 0)
-	guide.Size = UDim2.new(0.9, 0, 0, 48)
+	guide.Size = UDim2.new(0.9, 0, 0, 46)
 	guide.BackgroundColor3 = Color3.fromRGB(38, 76, 57)
+	guide.BackgroundTransparency = 0.08
 	guide.BorderSizePixel = 0
 	guide.Visible = false
 	guide.Parent = gui
 	plotGuide = guide
 
 	local guideConstraint = Instance.new("UISizeConstraint")
-	guideConstraint.MinSize = Vector2.new(260, 48)
-	guideConstraint.MaxSize = Vector2.new(500, 48)
+	guideConstraint.MinSize = Vector2.new(250, 46)
+	guideConstraint.MaxSize = Vector2.new(420, 46)
 	guideConstraint.Parent = guide
 
 	local guideCorner = Instance.new("UICorner")
@@ -1146,8 +1428,8 @@ local function createInterface()
 
 	local guideLabel = Instance.new("TextLabel")
 	guideLabel.Name = "Instruction"
-	guideLabel.Position = UDim2.new(0, 12, 0, 0)
-	guideLabel.Size = UDim2.new(1, -24, 1, 0)
+	guideLabel.Position = UDim2.new(0, 10, 0, 0)
+	guideLabel.Size = UDim2.new(1, -20, 1, 0)
 	guideLabel.BackgroundTransparency = 1
 	guideLabel.Font = Enum.Font.GothamBold
 	guideLabel.Text = ""
@@ -1157,11 +1439,67 @@ local function createInterface()
 	guideLabel.Parent = guide
 	plotGuideLabel = guideLabel
 
+	local guideActionButton = Instance.new("TextButton")
+	guideActionButton.Name = "GuideAction"
+	guideActionButton.AnchorPoint = Vector2.new(1, 0.5)
+	guideActionButton.Position = UDim2.new(1, -8, 0.5, 0)
+	guideActionButton.Size = UDim2.fromOffset(76, 32)
+	guideActionButton.BackgroundColor3 = Color3.fromRGB(77, 142, 87)
+	guideActionButton.BorderSizePixel = 0
+	guideActionButton.Font = Enum.Font.GothamBold
+	guideActionButton.Text = ""
+	guideActionButton.TextColor3 = Color3.fromRGB(255, 250, 230)
+	guideActionButton.TextSize = 12
+	guideActionButton.Visible = false
+	guideActionButton.Parent = guide
+	plotGuideActionButton = guideActionButton
+	local guideActionCorner = Instance.new("UICorner")
+	guideActionCorner.CornerRadius = UDim.new(0, 10)
+	guideActionCorner.Parent = guideActionButton
+	guideActionButton.Activated:Connect(function()
+		if guideAction == "Water" and guideActionSlotId ~= nil and guideActionPlotIndex ~= nil then
+			remotes.RequestWater:FireServer(guideActionSlotId, guideActionPlotIndex)
+			closeMenu()
+		elseif guideAction == "Harvest" and guideActionSlotId ~= nil and guideActionPlotIndex ~= nil then
+			remotes.RequestHarvest:FireServer(guideActionSlotId, guideActionPlotIndex)
+			closeMenu()
+		elseif guideAction == "Pump" then
+			remotes.RequestPump:FireServer()
+			closeMenu()
+		end
+	end)
+
+	local targetMarker = Instance.new("BillboardGui")
+	targetMarker.Name = "FarmGuideTargetMarker"
+	targetMarker.Size = UDim2.fromOffset(104, 30)
+	targetMarker.StudsOffset = Vector3.new(0, 3.2, 0)
+	targetMarker.AlwaysOnTop = true
+	targetMarker.LightInfluence = 0
+	targetMarker.MaxDistance = 120
+	targetMarker.Enabled = false
+	targetMarker.Parent = Workspace
+	plotTargetMarker = targetMarker
+
+	local targetMarkerLabel = Instance.new("TextLabel")
+	targetMarkerLabel.Size = UDim2.fromScale(1, 1)
+	targetMarkerLabel.BackgroundColor3 = Color3.fromRGB(38, 76, 57)
+	targetMarkerLabel.BackgroundTransparency = 0.08
+	targetMarkerLabel.BorderSizePixel = 0
+	targetMarkerLabel.Font = Enum.Font.GothamBold
+	targetMarkerLabel.Text = "NEXT"
+	targetMarkerLabel.TextColor3 = Color3.fromRGB(255, 246, 221)
+	targetMarkerLabel.TextSize = 12
+	targetMarkerLabel.Parent = targetMarker
+	plotTargetMarkerLabel = targetMarkerLabel
+	local markerCorner = Instance.new("UICorner")
+	markerCorner.CornerRadius = UDim.new(0, 8)
+	markerCorner.Parent = targetMarkerLabel
+
 	local highlight = Instance.new("Highlight")
 	highlight.Name = "NextFarmPlotHighlight"
 	highlight.FillColor = Color3.fromRGB(126, 222, 113)
 	highlight.OutlineColor = Color3.fromRGB(255, 240, 156)
-	highlight.FillTransparency = 0.72
+	highlight.FillTransparency = 1
 	highlight.OutlineTransparency = 0
 	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
 	highlight.Enabled = false
@@ -1281,6 +1619,26 @@ function FarmController.Init()
 	remotes.FarmResponse.OnClientEvent:Connect(function(response)
 		if typeof(response) == "table" and typeof(response.reason) == "string" then
 			lastMessage = response.reason
+			if response.action == "Till"
+				or response.action == "Water"
+				or response.action == "Harvest"
+				or response.action == "Pump"
+			then
+				guideFeedback = response.reason
+				guideFeedbackExpiresAt = os.clock() + 2.5
+				if response.action == "Pump" and response.ok == false and response.reason == "Move closer to a Borewell." then
+					local character = player.Character
+					local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
+					local borewellPart: BasePart? = nil
+					if root ~= nil and root:IsA("BasePart") then
+						borewellPart = getNearestBorewell(root)
+					end
+					local hint = if borewellPart ~= nil
+						then "Move closer to the Borewell " .. getScreenDirection(borewellPart) .. "."
+						else "Move closer to a Borewell."
+					showGuideHint(hint, borewellPart, 5)
+				end
+			end
 			updateStatus()
 			updatePlotGuide()
 		end

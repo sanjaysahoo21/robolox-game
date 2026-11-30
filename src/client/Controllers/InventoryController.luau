@@ -41,6 +41,7 @@ local panel: Frame? = nil
 local itemList: ScrollingFrame? = nil
 local sectionLayout: UIListLayout? = nil
 local gui: ScreenGui? = nil
+local plotHoeQuickSlot: ImageButton? = nil
 local connectedPlotHoeTools: { [Tool]: boolean } = {}
 local GRID_COLUMNS = 2
 local GRID_TILE_HEIGHT = 82
@@ -348,6 +349,20 @@ local function isPlotHoeEquipped(): boolean
 	return tool ~= nil and tool:IsA("Tool")
 end
 
+local function updatePlotHoeQuickSlot()
+	if plotHoeQuickSlot == nil then
+		return
+	end
+	local isOwned = snapshot ~= nil and snapshot.Tools.PlotHoe > 0
+	local isEquipped = isPlotHoeEquipped()
+	plotHoeQuickSlot.Visible = isOwned
+	plotHoeQuickSlot.Active = isOwned
+	plotHoeQuickSlot.AutoButtonColor = isOwned
+	plotHoeQuickSlot.BackgroundColor3 = if isEquipped
+		then Color3.fromRGB(82, 145, 92)
+		else Color3.fromRGB(65, 106, 79)
+end
+
 local function togglePlotHoe()
 	local character = player.Character
 	local humanoid = if character ~= nil then character:FindFirstChildOfClass("Humanoid") else nil
@@ -357,6 +372,10 @@ local function togglePlotHoe()
 
 	if isPlotHoeEquipped() then
 		humanoid:UnequipTools()
+		if panel ~= nil then
+			panel.Visible = false
+		end
+		updatePlotHoeQuickSlot()
 		return
 	end
 
@@ -367,6 +386,10 @@ local function togglePlotHoe()
 		return
 	end
 	humanoid:EquipTool(tool)
+	if panel ~= nil then
+		panel.Visible = false
+	end
+	updatePlotHoeQuickSlot()
 end
 
 local function addToolsSection(tools: ToolCounts)
@@ -424,6 +447,7 @@ local function render()
 	clearSections()
 
 	if snapshot == nil then
+		updatePlotHoeQuickSlot()
 		local section, grid = createGridSection("Inventory")
 		addTile(grid, "Backpack", "Loading inventory", "PLEASE WAIT", 1, nil, nil)
 		finishGridSection(section, grid, 1)
@@ -437,6 +461,7 @@ local function render()
 	addCollectionLog(snapshot.FishingCollection)
 	addCountSection("Ore", snapshot.Ore, snapshot.Capacity.Ore, "Ore")
 	addToolsSection(snapshot.Tools)
+	updatePlotHoeQuickSlot()
 
 	if sectionLayout ~= nil then
 		itemList.CanvasSize = UDim2.new(0, 0, 0, sectionLayout.AbsoluteContentSize.Y + 12)
@@ -498,11 +523,29 @@ function InventoryController.Init()
 	buttonCorner.CornerRadius = UDim.new(0, 12)
 	buttonCorner.Parent = openButton
 
+	local quickSlot = Instance.new("ImageButton")
+	quickSlot.Name = "PlotHoeQuickSlot"
+	quickSlot.AnchorPoint = Vector2.new(1, 0)
+	quickSlot.Position = UDim2.new(0.98, 0, 0.035, 96)
+	quickSlot.Size = UDim2.fromOffset(44, 44)
+	quickSlot.BackgroundColor3 = Color3.fromRGB(65, 106, 79)
+	quickSlot.BorderSizePixel = 0
+	quickSlot.Image = ""
+	quickSlot.Visible = false
+	quickSlot.Parent = gui
+	plotHoeQuickSlot = quickSlot
+	local hoeIcon = IconFactory.Create(quickSlot, "Till", 32)
+	hoeIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+	hoeIcon.Position = UDim2.fromScale(0.5, 0.5)
+	local quickSlotCorner = Instance.new("UICorner")
+	quickSlotCorner.CornerRadius = UDim.new(0, 12)
+	quickSlotCorner.Parent = quickSlot
+
 	local card = Instance.new("Frame")
 	card.Name = "InventoryPanel"
 	card.AnchorPoint = Vector2.new(0, 0.5)
 	card.Position = UDim2.new(0.02, 0, 0.52, 0)
-	card.Size = UDim2.new(0.36, 0, 0.7, 0)
+	card.Size = UDim2.new(0.34, 0, 0.58, 0)
 	card.BackgroundColor3 = Color3.fromRGB(38, 76, 57)
 	card.BorderSizePixel = 0
 	card.Visible = false
@@ -510,8 +553,8 @@ function InventoryController.Init()
 	panel = card
 
 	local sizeConstraint = Instance.new("UISizeConstraint")
-	sizeConstraint.MinSize = Vector2.new(260, 300)
-	sizeConstraint.MaxSize = Vector2.new(380, 480)
+	sizeConstraint.MinSize = Vector2.new(240, 280)
+	sizeConstraint.MaxSize = Vector2.new(340, 400)
 	sizeConstraint.Parent = card
 	local cardCorner = Instance.new("UICorner")
 	cardCorner.CornerRadius = UDim.new(0, 18)
@@ -578,6 +621,7 @@ function InventoryController.Init()
 	openButton.Activated:Connect(function()
 		setOpen(panel ~= nil and not panel.Visible)
 	end)
+	quickSlot.Activated:Connect(togglePlotHoe)
 	closeButton.Activated:Connect(function()
 		setOpen(false)
 	end)
