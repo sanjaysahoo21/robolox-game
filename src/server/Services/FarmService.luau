@@ -1,6 +1,7 @@
 --!strict
 
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -30,6 +31,7 @@ local FarmService = {
 }
 
 local warnedMissingTags: { [string]: boolean } = {}
+local PLOT_HOE_TOOL_NAME = "PlotHoe"
 
 type CropConfig = {
 	SeedCost: number,
@@ -54,6 +56,90 @@ end
 
 local function getPlotsOwned(): number
 	return FarmConfig.MaxPlotCount
+end
+
+local function createPlotHoe(): Tool
+	local tool = Instance.new("Tool")
+	tool.Name = PLOT_HOE_TOOL_NAME
+	tool.ToolTip = "Till grass to make a farm plot"
+	tool.RequiresHandle = true
+	tool.CanBeDropped = false
+
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Size = Vector3.new(0.22, 3.2, 0.22)
+	handle.Material = Enum.Material.Wood
+	handle.Color = Color3.fromRGB(126, 83, 49)
+	handle.CanCollide = false
+	handle.CanTouch = false
+	handle.CanQuery = false
+	handle.Massless = true
+	handle.CastShadow = false
+	handle.Parent = tool
+
+	local blade = Instance.new("Part")
+	blade.Name = "HoeHead"
+	blade.Size = Vector3.new(0.24, 0.75, 1.15)
+	blade.CFrame = handle.CFrame * CFrame.new(0, 1.2, 0)
+	blade.Material = Enum.Material.Metal
+	blade.Color = Color3.fromRGB(157, 170, 159)
+	blade.CanCollide = false
+	blade.CanTouch = false
+	blade.CanQuery = false
+	blade.Massless = true
+	blade.CastShadow = false
+	blade.Parent = tool
+
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = handle
+	weld.Part1 = blade
+	weld.Parent = handle
+
+	return tool
+end
+
+local function ensurePlotHoe(player: Player)
+	local data = DataService:GetData(player)
+	if data == nil or data.Tools.PlotHoe < 1 then
+		return
+	end
+
+	local starterGear = player:WaitForChild("StarterGear", 10)
+	if starterGear == nil or not starterGear:IsA("Folder") then
+		warn(string.format("[FarmService] StarterGear is unavailable for %d", player.UserId))
+		return
+	end
+
+	local starterTool = starterGear:FindFirstChild(PLOT_HOE_TOOL_NAME)
+	if starterTool == nil then
+		starterTool = createPlotHoe()
+		starterTool.Parent = starterGear
+	end
+
+	local character = player.Character
+	if character ~= nil and character:FindFirstChild(PLOT_HOE_TOOL_NAME) ~= nil then
+		return
+	end
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if backpack == nil then
+		local backpackInstance = player:WaitForChild("Backpack", 10)
+		if backpackInstance ~= nil and backpackInstance:IsA("Backpack") then
+			backpack = backpackInstance
+		end
+	end
+	if backpack == nil then
+		warn(string.format("[FarmService] Backpack is unavailable for %d", player.UserId))
+		return
+	end
+	if backpack:FindFirstChild(PLOT_HOE_TOOL_NAME) == nil then
+		starterTool:Clone().Parent = backpack
+	end
+end
+
+local function hasPlotHoeEquipped(player: Player): boolean
+	local character = player.Character
+	local tool = if character ~= nil then character:FindFirstChild(PLOT_HOE_TOOL_NAME) else nil
+	return tool ~= nil and tool:IsA("Tool")
 end
 
 local function isUnlocked(player: Player, cropId: string): boolean
@@ -149,6 +235,8 @@ local function makeSnapshot(player: Player): { [string]: any }?
 					PlantedAt = plotData.PlantedAt,
 					WateredAt = plotData.WateredAt,
 					ReadyAt = plotData.ReadyAt,
+					PreparationStartedAt = plotData.PreparationStartedAt,
+					PreparationReadyAt = plotData.PreparationReadyAt,
 					Stage = stage,
 				}
 			end
@@ -214,6 +302,10 @@ local function handleTill(player: Player, plotIndex: number)
 		respond(player, "Till", false, failure or "Could not till this plot.", plotIndex)
 		return
 	end
+	if not hasPlotHoeEquipped(player) then
+		respond(player, "Till", false, "Equip your Plot Hoe to till grass.", plotIndex)
+		return
+	end
 	if getStage(player, data, plotIndex) ~= "Empty" then
 		respond(player, "Till", false, "This plot is already in use.", plotIndex)
 		return
@@ -241,8 +333,8 @@ local function handlePlant(player: Player, plotIndex: number, cropId: string)
 		respond(player, "Plant", false, "Reach the required level to plant this crop.", plotIndex)
 		return
 	end
-	if getStage(player, data, plotIndex) ~= "Tilled" then
-		respond(player, "Plant", false, "Till this plot before planting.", plotIndex)
+	if getStage(player, data, plotIndex) ~= "Prepared" then
+		respond(player, "Plant", false, "Water the tilled soil and wait for it to be ready before planting.", plotIndex)
 		return
 	end
 	if not InventoryService:Remove(player, "Seeds", cropId, 1) then
@@ -266,8 +358,29 @@ local function handleWater(player: Player, plotIndex: number)
 		respond(player, "Water", false, failure or "Could not water this plot.", plotIndex)
 		return
 	end
-	if getStage(player, data, plotIndex) ~= "Planted" then
-		respond(player, "Water", false, "Plant a seed before watering.", plotIndex)
+	local stage = getStage(player, data, plotIndex)
+	if stage == "Tilled" then
+		if updateTank(player, data) < 1 then
+			respond(player, "Water", false, "Your water tank is empty. Pump water at your Borewell.", plotIndex)
+			return
+		end
+		local now = os.time()
+		data.Farm.WaterTank.Units -= 1
+		data.Farm.Plots[tostring(plotIndex)] = {
+			State = "Preparing",
+			PreparationStartedAt = now,
+			PreparationReadyAt = now + FarmConfig.PlotPreparationTimeSeconds,
+		}
+		tutorialEvent:Fire(player, "Prepare")
+		respond(player, "Water", true, "Soil watered. It will be ready to plant in 5 minutes.", plotIndex)
+		return
+	end
+	if stage ~= "Planted" then
+		local message = if stage == "Preparing"
+			then "Soil is already watered. Wait for the preparation timer to finish."
+			elseif stage == "Prepared" then "This plot is ready for planting."
+			else "Till the soil or plant a seed before watering."
+		respond(player, "Water", false, message, plotIndex)
 		return
 	end
 	if updateTank(player, data) < 1 then
@@ -487,7 +600,18 @@ end
 function FarmService.Init()
 	registerWorldPrompts()
 
+	local function trackPlayer(player: Player)
+		player.CharacterAdded:Connect(function()
+			task.defer(ensurePlotHoe, player)
+		end)
+	end
+	Players.PlayerAdded:Connect(trackPlayer)
+	for _, player in Players:GetPlayers() do
+		trackPlayer(player)
+	end
+
 	DataService.DataLoaded:Connect(function(player: Player)
+		task.defer(ensurePlotHoe, player)
 		task.defer(syncPlayer, player)
 	end)
 	DataService.DataReset:Connect(function(player: Player)

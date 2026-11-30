@@ -4,21 +4,26 @@
 
 Each player has **private farm plots** in their own slot on the Countryside Island. Other players cannot see changes happen to them in a way that lets them interact, and cannot harvest or water them (co-op help is a later opt-in feature).
 
-Loop: **Till → Plant → Water → Grow → Harvest → Sell all at the Trading Post.** Keep each step to one clear action; selling the harvest is one tap.
+Loop: **Till → Water soil → Prepare → Plant → Water crop → Grow → Harvest → Sell all at the Trading Post.** Each player starts with 24 grass cells and uses the Plot Hoe to make usable plots.
 
 ## 2. Plot state machine
 
 | State | Meaning | Allowed action → next state |
 |---|---|---|
-| `Empty` | Not used (not stored, missing entry) | Till → `Tilled` |
-| `Tilled` | Soil ready | Plant(cropId) → `Planted` |
+| `Empty` | Grass cell, not used (not stored, missing entry) | Equip Plot Hoe and activate nearby → `Tilled` |
+| `Tilled` | Soil has not been watered | Water soil → `Preparing` |
+| `Preparing` | Watered soil; `PreparationReadyAt = PreparationStartedAt + 5 minutes` | Time passes → `Prepared` (derived, not stored) |
+| `Prepared` | Soil is ready for seeds | Plant(cropId) → `Planted` |
 | `Planted` | Seed in ground, not watered | Water → `Growing` |
 | `Growing` | `ReadyAt = WateredAt + growTime` | Time passes → `Ready` (derived, not stored) |
 | `Ready` | Can be harvested | Harvest → `Empty` (or `Tilled` if "keep tilled" upgrade) |
 
 Rules:
-- Growth starts **only** after watering. Stage progress = `(now - WateredAt) / growTime`.
+- Tilling requires the equipped Plot Hoe; the server also checks plot ownership and interaction range.
+- Watering tilled soil consumes one tank unit and starts a persisted five-minute preparation timer. Seeds cannot be planted until it finishes.
+- After planting, water the crop separately to start crop growth. Stage progress = `(now - WateredAt) / growTime`.
 - `Ready` is derived on read (`now >= ReadyAt`); no server-side ticking timers.
+- `Prepared` is derived on read from the saved preparation timestamps; no server-side ticking timer.
 - A local billboard over each planted crop says `Water to start` until watered, shows a `M:SS` countdown while growing, and switches to `Ready!` at zero. The countdown uses the synced server time.
 - Seeds can be bought at the Seed Shop with either Coins or Diamonds; each crop's prices are configured in `Config/Crops.luau`.
 - Harvest adds 1–3 crops to Inventory (capacity check; if full, the action is rejected with a message).
@@ -29,8 +34,8 @@ Rules:
 
 1. Player and profile loaded.
 2. Plot belongs to the player's slot (`PlotService` ownership).
-3. Player within interaction range of the plot (default 12 studs for hand tools).
-4. State machine allows the action.
+3. Player within interaction range of the plot (default 12 studs).
+4. Tilling requires the Plot Hoe to be equipped; the state machine allows the action.
 5. Resources are sufficient (seed in inventory or Coins, water units).
 6. Per-player rate limit on the remote.
 Any failure returns `{ok=false, reason}`; no state changes.
@@ -61,6 +66,8 @@ Seeds are bought with Coins at a **Seed Shop** (counter near farm, tagged `SeedS
 ## 8. Acceptance summary
 
 - Every state transition requires the previous state and passes validation.
+- All 24 starting cells are grass; a Plot Hoe is granted in the player's tools.
+- Preparation timestamps persist across rejoins and unlock planting after five minutes.
 - Offline growth works.
 - No other player can affect your plots.
 - All numbers come from config.

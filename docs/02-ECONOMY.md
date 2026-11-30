@@ -79,8 +79,7 @@ Upgrade costs combine Coins + Materials (for example, Iron Pickaxe = 400 Coins +
 
 ## 7. Plots
 
-- Start with **4 farm plots**. Maximum 24.
-- Next plot cost: `cost = 100 * 1.6^(plotsOwned - 4)` rounded. Can also be bought with Diamonds (price per `Config/Products`).
+- Start with **24 grass cells**. Players use the Plot Hoe to till cells into plots; watering soil prepares it for planting after five minutes.
 
 ## 8. Castle pieces (`Config/CastlePieces.luau`)
 

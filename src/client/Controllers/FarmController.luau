@@ -41,6 +41,10 @@ type PlantTimer = {
 	Label: TextLabel,
 	Plot: BasePart,
 }
+type PlotSurfaceStyle = {
+	Material: Enum.Material,
+	Color: Color3,
+}
 
 local snapshot: any = nil
 local activeView: View = "Closed"
@@ -53,9 +57,15 @@ local panel: Frame? = nil
 local titleLabel: TextLabel? = nil
 local statusLabel: TextLabel? = nil
 local actionList: ScrollingFrame? = nil
+local plotGuide: Frame? = nil
+local plotGuideLabel: TextLabel? = nil
+local plotHighlight: Highlight? = nil
 local connectedPrompts: { [ProximityPrompt]: boolean } = {}
+local connectedTools: { [Tool]: boolean } = {}
 local visuals: { [number]: Visual } = {}
 local plantTimers: { [number]: PlantTimer } = {}
+local originalPlotSurfaces: { [BasePart]: PlotSurfaceStyle } = {}
+local PLOT_HOE_TOOL_NAME = "PlotHoe"
 local cropColors: { [string]: Color3 } = {
 	Radish = Color3.fromRGB(221, 78, 82),
 	Wheat = Color3.fromRGB(224, 180, 78),
@@ -255,10 +265,17 @@ local function getLocalStage(plotData: any): (string, number)
 	return stage, progress
 end
 
+local function formatRemainingTime(seconds: number): string
+	local remaining = math.max(0, math.ceil(seconds))
+	local minutes = math.floor(remaining / 60)
+	local secondsPart = remaining % 60
+	return string.format("%d:%02d", minutes, secondsPart)
+end
+
 local function sendPlotAction(stage: string, plotIndex: number)
 	if stage == "Empty" then
 		remotes.RequestTill:FireServer(plotIndex)
-	elseif stage == "Planted" then
+	elseif stage == "Tilled" or stage == "Planted" then
 		remotes.RequestWater:FireServer(plotIndex)
 	elseif stage == "Ready" then
 		remotes.RequestHarvest:FireServer(plotIndex)
@@ -286,10 +303,23 @@ local function renderPlotMenu()
 		local plotData = currentPlotData(plotIndex)
 		local stage = getLocalStage(plotData)
 		if stage == "Empty" then
-			makeButton("Till", true, function()
-				sendPlotAction(stage, plotIndex)
-			end, "Till")
+			makeButton("Equip the Plot Hoe and activate near this grass tile", false, nil, "Till")
 		elseif stage == "Tilled" then
+			local waterUnits = if snapshot ~= nil then snapshot.WaterUnits else 0
+			makeButton("Water soil for 5-minute preparation", waterUnits > 0, function()
+				sendPlotAction(stage, plotIndex)
+			end, "Water")
+			if waterUnits == 0 then
+				makeButton("Pump water at your Borewell first", false, nil, "Water")
+			end
+		elseif stage == "Preparing" then
+			local readyAt = if plotData ~= nil then plotData.PreparationReadyAt else nil
+			local remaining = if typeof(readyAt) == "number"
+				then readyAt - (os.time() + serverTimeOffset)
+				else FarmConfig.PlotPreparationTimeSeconds
+			makeButton("Soil preparation  -  " .. formatRemainingTime(remaining), false, nil, "Clock")
+			makeButton("Planting unlocks when this timer reaches 0:00", false, nil, "Seed")
+		elseif stage == "Prepared" then
 			makeButton("Choose a crop", false, nil, "Seed")
 			local seeds = if snapshot ~= nil then snapshot.Seeds else {}
 			local availableSeeds = 0
@@ -412,6 +442,152 @@ local function getOwnedPlot(index: number): BasePart?
 	return nil
 end
 
+local function getGuidedPlot(): (number?, BasePart?, number?, string?)
+	if snapshot == nil then
+		return nil, nil, nil, nil
+	end
+	local character = player.Character
+	local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
+	if root == nil or not root:IsA("BasePart") then
+		return nil, nil, nil, nil
+	end
+
+	local bestIndex: number? = nil
+	local bestPlot: BasePart? = nil
+	local bestStage: string? = nil
+	local bestPriority = math.huge
+	local bestDistance = math.huge
+	for index = 1, snapshot.PlotsOwned do
+		local plot = getOwnedPlot(index)
+		local stage = getLocalStage(currentPlotData(index))
+		local priority = if stage == "Tilled" then 1
+			elseif stage == "Prepared" then 2
+			elseif stage == "Planted" then 3
+			elseif stage == "Ready" then 4
+			elseif stage == "Empty" then 5
+			elseif stage == "Preparing" then 6
+			elseif stage == "Growing" then 7
+			else math.huge
+		if plot ~= nil and priority < math.huge then
+			local distance = (plot.Position - root.Position).Magnitude
+			if priority < bestPriority or (priority == bestPriority and distance < bestDistance) then
+				bestIndex = index
+				bestPlot = plot
+				bestStage = stage
+				bestPriority = priority
+				bestDistance = distance
+			end
+		end
+	end
+	local bestDistanceValue: number? = if bestIndex ~= nil then bestDistance else nil
+	return bestIndex, bestPlot, bestDistanceValue, bestStage
+end
+
+local function countMadePlots(): number
+	if snapshot == nil then
+		return 0
+	end
+	local count = 0
+	for index = 1, snapshot.PlotsOwned do
+		if getLocalStage(currentPlotData(index)) ~= "Empty" then
+			count += 1
+		end
+	end
+	return count
+end
+
+local function updatePlotGuide()
+	if plotGuide == nil or plotGuideLabel == nil then
+		return
+	end
+	local character = player.Character
+	local equippedTool = if character ~= nil then character:FindFirstChild(PLOT_HOE_TOOL_NAME) else nil
+	local isEquipped = equippedTool ~= nil and equippedTool:IsA("Tool")
+	plotGuide.Visible = isEquipped
+	if plotHighlight == nil then
+		return
+	end
+	if not isEquipped then
+		plotHighlight.Adornee = nil
+		return
+	end
+	if snapshot == nil then
+		plotGuideLabel.Text = "Your farm is loading."
+		plotHighlight.Adornee = nil
+		return
+	end
+
+	local index, plot, distance, stage = getGuidedPlot()
+	plotHighlight.Adornee = plot
+	local madePlots = countMadePlots()
+	if index == nil then
+		plotGuideLabel.Text = "No farm actions are available right now."
+	elseif distance ~= nil and distance > FarmConfig.InteractionRange then
+		plotGuideLabel.Text = string.format("Plot Hoe  ·  Move closer to highlighted plot %d.", index)
+	else
+		local preparationText = ""
+		if stage == "Preparing" then
+			local plotData = currentPlotData(index)
+			local readyAt = if plotData ~= nil then plotData.PreparationReadyAt else nil
+			local remaining = if typeof(readyAt) == "number"
+				then readyAt - (os.time() + serverTimeOffset)
+				else FarmConfig.PlotPreparationTimeSeconds
+			preparationText = "Soil prep: " .. formatRemainingTime(remaining) .. "."
+		end
+		local instructions = if stage == "Empty"
+			then string.format("Activate to till grass (%d/%d made).", madePlots, snapshot.PlotsOwned)
+			elseif stage == "Tilled" then "Use the plot prompt to water the soil."
+			elseif stage == "Preparing" then preparationText
+			elseif stage == "Prepared" then "Use the plot prompt to plant a seed."
+			elseif stage == "Planted" then "Use the plot prompt to water the crop."
+			elseif stage == "Growing" then "Crop growing; return when it is ready."
+			elseif stage == "Ready" then "Use the plot prompt to harvest."
+			else "Follow the plot prompt."
+		plotGuideLabel.Text = string.format("Plot Hoe  ·  Plot %d  ·  %s", index, instructions)
+	end
+end
+
+local function connectPlotHoe(instance: Instance)
+	if not instance:IsA("Tool") or instance.Name ~= PLOT_HOE_TOOL_NAME or connectedTools[instance] then
+		return
+	end
+	connectedTools[instance] = true
+	instance.Equipped:Connect(updatePlotGuide)
+	instance.Unequipped:Connect(updatePlotGuide)
+	instance.Activated:Connect(function()
+		local plotIndex, _, distance, stage = getGuidedPlot()
+		if plotIndex == nil then
+			lastMessage = "There are no available farm plots to work on."
+			updateStatus()
+			updatePlotGuide()
+			return
+		end
+		if distance == nil or distance > FarmConfig.InteractionRange then
+			lastMessage = "Move closer to the highlighted farm plot."
+			updateStatus()
+			return
+		end
+		if stage == "Empty" then
+			remotes.RequestTill:FireServer(plotIndex)
+		else
+			selectedPlotIndex = plotIndex
+			plotAccessMessage = nil
+			lastMessage = ""
+			renderPlotMenu()
+		end
+	end)
+	if player.Character == instance.Parent then
+		updatePlotGuide()
+	end
+end
+
+local function watchTools(container: Instance)
+	for _, child in container:GetChildren() do
+		connectPlotHoe(child)
+	end
+	container.ChildAdded:Connect(connectPlotHoe)
+end
+
 local function removeVisual(index: number)
 	local visual = visuals[index]
 	if visual ~= nil then
@@ -425,6 +601,25 @@ local function removePlantTimer(index: number)
 	if timer ~= nil then
 		timer.Gui:Destroy()
 		plantTimers[index] = nil
+	end
+end
+
+local function setPlotSurface(plot: BasePart, isGrass: boolean)
+	local original = originalPlotSurfaces[plot]
+	if original == nil then
+		original = {
+			Material = plot.Material,
+			Color = plot.Color,
+		}
+		originalPlotSurfaces[plot] = original
+	end
+
+	if isGrass then
+		plot.Material = Enum.Material.Grass
+		plot.Color = Color3.fromRGB(102, 139, 77)
+	else
+		plot.Material = original.Material
+		plot.Color = original.Color
 	end
 end
 
@@ -482,13 +677,6 @@ local function createPlantTimer(index: number, plot: BasePart): PlantTimer
 	}
 	plantTimers[index] = timer
 	return timer
-end
-
-local function formatRemainingTime(seconds: number): string
-	local remaining = math.max(0, math.ceil(seconds))
-	local minutes = math.floor(remaining / 60)
-	local secondsPart = remaining % 60
-	return string.format("%d:%02d", minutes, secondsPart)
 end
 
 local function updatePlantTimer(timer: PlantTimer, plotData: any)
@@ -681,6 +869,7 @@ local function refreshVisuals()
 		if plot ~= nil then
 			local plotData = currentPlotData(index)
 			local stage, progress = getLocalStage(plotData)
+			setPlotSurface(plot, stage == "Empty")
 			if stage == "Planted" or stage == "Growing" or stage == "Ready" then
 				local timer = plantTimers[index]
 				if timer == nil or timer.Plot ~= plot or timer.Gui.Parent ~= plot then
@@ -780,6 +969,13 @@ local function attachPrompts(instance: Instance)
 	end
 end
 
+local function attachFarmPlot(instance: Instance)
+	attachPrompts(instance)
+	if instance:IsA("BasePart") then
+		setPlotSurface(instance, true)
+	end
+end
+
 local function createInterface()
 	local playerGui = player:WaitForChild("PlayerGui")
 	local existing = playerGui:FindFirstChild("KingdomFarmGui")
@@ -794,6 +990,55 @@ local function createInterface()
 	gui.DisplayOrder = 20
 	gui.Parent = playerGui
 	screenGui = gui
+
+	local guide = Instance.new("Frame")
+	guide.Name = "PlotToolGuide"
+	guide.AnchorPoint = Vector2.new(0.5, 0)
+	guide.Position = UDim2.new(0.5, 0, 0.075, 0)
+	guide.Size = UDim2.new(0.9, 0, 0, 48)
+	guide.BackgroundColor3 = Color3.fromRGB(38, 76, 57)
+	guide.BorderSizePixel = 0
+	guide.Visible = false
+	guide.Parent = gui
+	plotGuide = guide
+
+	local guideConstraint = Instance.new("UISizeConstraint")
+	guideConstraint.MinSize = Vector2.new(260, 48)
+	guideConstraint.MaxSize = Vector2.new(500, 48)
+	guideConstraint.Parent = guide
+
+	local guideCorner = Instance.new("UICorner")
+	guideCorner.CornerRadius = UDim.new(0, 14)
+	guideCorner.Parent = guide
+
+	local guideStroke = Instance.new("UIStroke")
+	guideStroke.Color = Color3.fromRGB(236, 221, 175)
+	guideStroke.Transparency = 0.3
+	guideStroke.Thickness = 1.5
+	guideStroke.Parent = guide
+
+	local guideLabel = Instance.new("TextLabel")
+	guideLabel.Name = "Instruction"
+	guideLabel.Position = UDim2.new(0, 12, 0, 0)
+	guideLabel.Size = UDim2.new(1, -24, 1, 0)
+	guideLabel.BackgroundTransparency = 1
+	guideLabel.Font = Enum.Font.GothamBold
+	guideLabel.Text = ""
+	guideLabel.TextColor3 = Color3.fromRGB(255, 246, 221)
+	guideLabel.TextSize = 13
+	guideLabel.TextWrapped = true
+	guideLabel.Parent = guide
+	plotGuideLabel = guideLabel
+
+	local highlight = Instance.new("Highlight")
+	highlight.Name = "NextFarmPlotHighlight"
+	highlight.FillColor = Color3.fromRGB(126, 222, 113)
+	highlight.OutlineColor = Color3.fromRGB(255, 240, 156)
+	highlight.FillTransparency = 0.72
+	highlight.OutlineTransparency = 0
+	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+	highlight.Parent = Workspace
+	plotHighlight = highlight
 
 	local card = Instance.new("Frame")
 	card.Name = "FarmPanel"
@@ -888,24 +1133,41 @@ end
 function FarmController.Init()
 	createInterface()
 
+	local backpack = player:WaitForChild("Backpack")
+	watchTools(backpack)
+	if player.Character ~= nil then
+		watchTools(player.Character)
+	end
+	player.CharacterAdded:Connect(function(character)
+		watchTools(character)
+		task.defer(updatePlotGuide)
+	end)
+
 	remotes.FarmSync.OnClientEvent:Connect(function(newSnapshot)
 		snapshot = newSnapshot
 		serverTimeOffset = if typeof(snapshot.ServerTime) == "number" then snapshot.ServerTime - os.time() else 0
 		refreshVisuals()
 		renderActiveView()
+		updatePlotGuide()
 	end)
 	remotes.FarmResponse.OnClientEvent:Connect(function(response)
 		if typeof(response) == "table" and typeof(response.reason) == "string" then
 			lastMessage = response.reason
 			updateStatus()
+			updatePlotGuide()
 		end
 	end)
 
 	for _, tag in { Tags.FarmPlot, Tags.Borewell, Tags.SeedShop } do
 		for _, instance in CollectionService:GetTagged(tag) do
-			attachPrompts(instance)
+			if tag == Tags.FarmPlot then
+				attachFarmPlot(instance)
+			else
+				attachPrompts(instance)
+			end
 		end
-		CollectionService:GetInstanceAddedSignal(tag):Connect(attachPrompts)
+		local addedCallback = if tag == Tags.FarmPlot then attachFarmPlot else attachPrompts
+		CollectionService:GetInstanceAddedSignal(tag):Connect(addedCallback)
 	end
 end
 
@@ -921,6 +1183,13 @@ function FarmController.Start()
 		while screenGui ~= nil and screenGui.Parent ~= nil do
 			task.wait(1)
 			refreshPlantTimers()
+			if activeView == "Plot"
+				and selectedPlotIndex ~= nil
+				and getLocalStage(currentPlotData(selectedPlotIndex)) == "Preparing"
+			then
+				renderPlotMenu()
+			end
+			updatePlotGuide()
 		end
 	end)
 end

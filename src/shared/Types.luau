@@ -20,11 +20,13 @@ export type InventoryData = {
 }
 
 export type FarmPlotData = {
-	State: "Tilled" | "Planted" | "Growing",
+	State: "Tilled" | "Preparing" | "Planted" | "Growing",
 	CropId: string?,
 	PlantedAt: number?,
 	WateredAt: number?,
 	ReadyAt: number?,
+	PreparationStartedAt: number?,
+	PreparationReadyAt: number?,
 }
 
 export type PlayerData = {
@@ -40,6 +42,7 @@ export type PlayerData = {
 		Pickaxe: number,
 		Rod: number,
 		Bicycle: number,
+		PlotHoe: number,
 	},
 	Farm: {
 		PlotsOwned: number,
@@ -116,6 +119,7 @@ local DataTemplate: PlayerData = {
 		Pickaxe = 1,
 		Rod = 1,
 		Bicycle = 1,
+		PlotHoe = 1,
 	},
 	Farm = {
 		PlotsOwned = FarmConfig.StartingPlots,

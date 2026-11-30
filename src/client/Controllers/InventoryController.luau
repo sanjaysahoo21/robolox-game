@@ -14,6 +14,7 @@ type ToolCounts = {
 	Pickaxe: number,
 	Rod: number,
 	Bicycle: number,
+	PlotHoe: number,
 }
 type InventorySnapshot = {
 	Crops: CountMap,
@@ -131,6 +132,7 @@ local function parseSnapshot(value: any): InventorySnapshot?
 		or not isNonNegativeInteger(tools.Pickaxe)
 		or not isNonNegativeInteger(tools.Rod)
 		or not isNonNegativeInteger(tools.Bicycle)
+		or not isNonNegativeInteger(tools.PlotHoe)
 	then
 		return nil
 	end
@@ -151,6 +153,7 @@ local function parseSnapshot(value: any): InventorySnapshot?
 			Pickaxe = tools.Pickaxe,
 			Rod = tools.Rod,
 			Bicycle = tools.Bicycle,
+			PlotHoe = tools.PlotHoe,
 		},
 	}
 end
@@ -359,7 +362,8 @@ local function addToolsSection(tools: ToolCounts)
 	else
 		addTile(grid, "Bicycle", "Bicycle", "NOT OWNED", 3, nil, nil)
 	end
-	finishGridSection(section, grid, 3)
+	addTile(grid, "Till", "Plot Hoe", string.format("x %d", tools.PlotHoe), 4, nil, nil)
+	finishGridSection(section, grid, 4)
 end
 
 local function clearSections()

@@ -241,6 +241,24 @@ local function sanitizeProfile(player: Player, data: PlayerData)
 	end
 	data.Farm.PlotsOwned = math.clamp(math.floor(plotsOwned), FarmConfig.StartingPlots, FarmConfig.MaxPlotCount)
 
+	if typeof(data.Tools) ~= "table" then
+		warn(string.format("[DataService] Repaired invalid tools for %d", player.UserId))
+		data.Tools = {
+			Pickaxe = 1,
+			Rod = 1,
+			Bicycle = 1,
+			PlotHoe = 1,
+		}
+	elseif typeof(data.Tools.PlotHoe) ~= "number"
+		or data.Tools.PlotHoe ~= data.Tools.PlotHoe
+		or data.Tools.PlotHoe == math.huge
+	then
+		warn(string.format("[DataService] Repaired invalid Plot Hoe count for %d", player.UserId))
+		data.Tools.PlotHoe = 1
+	else
+		data.Tools.PlotHoe = math.max(1, math.floor(data.Tools.PlotHoe))
+	end
+
 	local tankUnits = data.Farm.WaterTank.Units
 	if typeof(tankUnits) ~= "number" or tankUnits ~= tankUnits or tankUnits == math.huge then
 		warn(string.format("[DataService] Repaired invalid water tank for %d", player.UserId))

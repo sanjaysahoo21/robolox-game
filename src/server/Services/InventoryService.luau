@@ -47,6 +47,7 @@ local function syncPlayer(player: Player)
 			Pickaxe = data.Tools.Pickaxe,
 			Rod = data.Tools.Rod,
 			Bicycle = data.Tools.Bicycle,
+			PlotHoe = data.Tools.PlotHoe,
 		},
 	})
 end

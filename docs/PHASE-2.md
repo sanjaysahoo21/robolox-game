@@ -45,28 +45,29 @@
 - **Accept:** results match expectations; crop with past `ReadyAt` is Ready on join.
 
 ### P2-07 — FarmController (client)
-- Proximity prompts or tap UI: till, plant (seed picker listing unlocked crops), water, harvest, pump.
+- Plot Hoe action for tilling, then plot prompts or tap UI for soil prep, planting (seed picker listing unlocked crops), crop watering, harvest, and pumping.
 - Plot visuals from `GetStage` (update every few seconds and on proximity); soil visual change on tilled.
 - Mouse and touch; clear error toasts from server `{ok=false, reason}`.
 - **Accept:** full loop playable; no client-side authority.
 
 ### P2-08 — Seed shop and tutorial hooks
 - Buy seeds with Coins at `SeedShop` (server-validated, unlock level respected).
-- Emit tutorial events (`Till`, `Plant`, `Water`, `Harvest`) for Phase 8.
+- Emit tutorial events (`Till`, `Prepare`, `Plant`, `Water`, `Harvest`) for Phase 8.
 - **Accept:** purchases deduct once; locked seeds refused.
 
 ## Tests (human)
 | # | Test | Expected |
 |---|---|---|
-| T1 | Till → plant radish → water → wait 2 min → harvest | Crops in inventory, XP and level up |
-| T2 | Plant, leave, rejoin after the timer | Plot Ready on join |
-| T3 | Two players | Separate slots, no interaction |
-| T4 | Out-of-range actions (use `/` test tools) | Rejected |
-| T5 | Empty tank watering | Rejected with message |
-| T6 | Full inventory harvest | Rejected clearly |
-| T7 | Phone emulator | Usable controls |
+| T1 | Hoe a grass cell → water soil → wait 5 min → plant radish → water crop → wait 2 min → harvest | Crops in inventory, XP and level up |
+| T2 | Water tilled soil, leave and rejoin after 5 min | Plot is Prepared on join |
+| T3 | Plant, water, leave and rejoin after the crop timer | Plot is Ready on join |
+| T4 | Two players | Separate slots, no interaction |
+| T5 | Out-of-range actions (use `/` test tools) | Rejected |
+| T6 | Empty tank watering | Rejected with message |
+| T7 | Full inventory harvest | Rejected clearly |
+| T8 | Phone emulator | Usable controls |
 
-**Done when:** P2-01..08 ticked, T1–T7 pass, tag `phase-2-complete`.
+**Done when:** P2-01..08 ticked, T1–T8 pass, tag `phase-2-complete`.
 
 Implementation decisions: purchased seeds use a separate uncapped seed pouch (developer selected); crop capacity applies only to harvested produce. The Phase 2 starter progression is 100 XP per harvest and `100 × currentLevel` XP per next level, approved for this prototype and subject to playtest tuning.
 
