@@ -507,6 +507,7 @@ local function updatePlotGuide()
 	if plotHighlight == nil then
 		return
 	end
+	plotHighlight.Enabled = false
 	if not isEquipped then
 		plotHighlight.Adornee = nil
 		return
@@ -519,6 +520,7 @@ local function updatePlotGuide()
 
 	local index, plot, distance, stage = getGuidedPlot()
 	plotHighlight.Adornee = plot
+	plotHighlight.Enabled = plot ~= nil
 	local madePlots = countMadePlots()
 	if index == nil then
 		plotGuideLabel.Text = "No farm actions are available right now."
@@ -1037,6 +1039,7 @@ local function createInterface()
 	highlight.FillTransparency = 0.72
 	highlight.OutlineTransparency = 0
 	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+	highlight.Enabled = false
 	highlight.Parent = Workspace
 	plotHighlight = highlight
 
