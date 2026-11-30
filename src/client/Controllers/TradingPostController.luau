@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Crops = require(Shared:WaitForChild("Config"):WaitForChild("Crops"))
+local Dairy = require(Shared:WaitForChild("Config"):WaitForChild("Dairy"))
 local Fish = require(Shared:WaitForChild("Config"):WaitForChild("Fish"))
 local TradingPost = require(Shared:WaitForChild("Config"):WaitForChild("TradingPost"))
 local Format = require(Shared:WaitForChild("Format"))
@@ -18,6 +19,7 @@ local inventoryRemote = SharedNet.GetRemoteEvent("InventorySync")
 local requestSyncRemote = SharedNet.GetRemoteEvent("RequestInventorySync")
 local sellAllRemote = SharedNet.GetRemoteEvent("RequestSellAll")
 local sellFishRemote = SharedNet.GetRemoteEvent("RequestSellFish")
+local sellMilkRemote = SharedNet.GetRemoteEvent("RequestSellMilk")
 local upgradeRemote = SharedNet.GetRemoteEvent("RequestCropCapacityUpgrade")
 local responseRemote = SharedNet.GetRemoteEvent("TradingPostResponse")
 
@@ -25,6 +27,7 @@ type CountMap = { [string]: number }
 type TradingSnapshot = {
 	Crops: CountMap,
 	Fish: CountMap,
+	Materials: CountMap,
 	Capacity: number,
 	UpgradeLevel: number,
 }
@@ -41,6 +44,9 @@ local sellValue: TextLabel? = nil
 local fishSellButton: TextButton? = nil
 local fishSellTitle: TextLabel? = nil
 local fishSellValue: TextLabel? = nil
+local milkSellButton: TextButton? = nil
+local milkSellTitle: TextLabel? = nil
+local milkSellValue: TextLabel? = nil
 local upgradeButton: TextButton? = nil
 local upgradeTitle: TextLabel? = nil
 local upgradeCost: TextLabel? = nil
@@ -88,8 +94,10 @@ local function parseSnapshot(value: any): TradingSnapshot?
 	end
 	local crops = parseCountMap(value.Crops)
 	local fish = parseCountMap(value.Fish)
+	local materials = parseCountMap(value.Materials)
 	if crops == nil
 		or fish == nil
+		or materials == nil
 		or not isNonNegativeInteger(value.Capacity.Crops)
 		or not isNonNegativeInteger(value.CropCapacityUpgradeLevel)
 	then
@@ -99,6 +107,7 @@ local function parseSnapshot(value: any): TradingSnapshot?
 	return {
 		Crops = crops,
 		Fish = fish,
+		Materials = materials,
 		Capacity = value.Capacity.Crops,
 		UpgradeLevel = value.CropCapacityUpgradeLevel,
 	}
@@ -244,6 +253,10 @@ local function render()
 			fishSellButton.Active = false
 			fishSellButton.AutoButtonColor = false
 		end
+		if milkSellButton ~= nil then
+			milkSellButton.Active = false
+			milkSellButton.AutoButtonColor = false
+		end
 		return
 	end
 
@@ -267,6 +280,8 @@ local function render()
 			totalFishValue += amount * fish.SellPrice
 		end
 	end
+	local milkAmount = current.Materials[Dairy.MilkItemId] or 0
+	local totalMilkValue = milkAmount * TradingPost.MilkSellPrice
 
 	if storageCount ~= nil then
 		storageCount.Text = string.format("%s / %s", Format.Compact(totalCrops), Format.Compact(current.Capacity))
@@ -304,6 +319,22 @@ local function render()
 		fishSellButton.AutoButtonColor = canSell
 		fishSellButton.BackgroundColor3 = if canSell
 			then Color3.fromRGB(72, 143, 166)
+			else Color3.fromRGB(103, 116, 109)
+	end
+	if milkSellTitle ~= nil then
+		milkSellTitle.Text = if pending
+			then "SELLING..."
+			else if milkAmount > 0 then string.format("SELL MILK x %d", milkAmount) else "NO MILK"
+	end
+	if milkSellValue ~= nil then
+		milkSellValue.Text = Format.Compact(totalMilkValue)
+	end
+	if milkSellButton ~= nil then
+		local canSell = not pending and milkAmount > 0
+		milkSellButton.Active = canSell
+		milkSellButton.AutoButtonColor = canSell
+		milkSellButton.BackgroundColor3 = if canSell
+			then Color3.fromRGB(83, 151, 174)
 			else Color3.fromRGB(103, 116, 109)
 	end
 
@@ -403,7 +434,7 @@ function TradingPostController.Init()
 	card.Name = "TradingPostPanel"
 	card.AnchorPoint = Vector2.new(1, 0.5)
 	card.Position = UDim2.new(0.98, 0, 0.52, 0)
-	card.Size = UDim2.new(0.42, 0, 0, 420)
+	card.Size = UDim2.new(0.42, 0, 0, 460)
 	card.BackgroundColor3 = Color3.fromRGB(44, 82, 57)
 	card.BorderSizePixel = 0
 	card.Visible = false
@@ -423,8 +454,8 @@ function TradingPostController.Init()
 	cardStroke.Parent = card
 
 	local sizeConstraint = Instance.new("UISizeConstraint")
-	sizeConstraint.MinSize = Vector2.new(280, 400)
-	sizeConstraint.MaxSize = Vector2.new(420, 460)
+	sizeConstraint.MinSize = Vector2.new(280, 460)
+	sizeConstraint.MaxSize = Vector2.new(420, 480)
 	sizeConstraint.Parent = card
 
 	local headerIcon = IconFactory.Create(card, "Market", 36)
@@ -598,9 +629,48 @@ function TradingPostController.Init()
 	fishCoinIcon.Position = UDim2.new(1, -18, 0.5, 0)
 	fishCoinIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 
+	local sellMilk = Instance.new("TextButton")
+	sellMilk.Name = "SellMilk"
+	sellMilk.Position = UDim2.new(0, 12, 0, 300)
+	sellMilk.Size = UDim2.new(1, -24, 0, 54)
+	sellMilk.BackgroundColor3 = Color3.fromRGB(83, 151, 174)
+	sellMilk.BorderSizePixel = 0
+	sellMilk.Text = ""
+	sellMilk.Parent = card
+	addCorner(sellMilk, 15)
+	milkSellButton = sellMilk
+
+	local milkIcon = IconFactory.Create(sellMilk, "Milk", 34)
+	milkIcon.Position = UDim2.new(0, 4, 0.5, 0)
+	milkIcon.AnchorPoint = Vector2.new(0, 0.5)
+	milkSellTitle = makeLabel(
+		sellMilk,
+		"Action",
+		"NO MILK",
+		UDim2.new(0, 42, 0, 6),
+		UDim2.new(1, -48, 0, 20),
+		10,
+		Color3.new(1, 1, 1),
+		Enum.Font.GothamBlack
+	)
+	milkSellValue = makeLabel(
+		sellMilk,
+		"Value",
+		"0",
+		UDim2.new(0, 42, 0, 31),
+		UDim2.new(1, -70, 0, 18),
+		13,
+		Color3.fromRGB(232, 247, 252),
+		Enum.Font.GothamBlack
+	)
+	milkSellValue.TextXAlignment = Enum.TextXAlignment.Right
+	local milkCoinIcon = IconFactory.Create(sellMilk, "Coin", 18)
+	milkCoinIcon.Position = UDim2.new(1, -18, 0.5, 0)
+	milkCoinIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+
 	local upgrade = Instance.new("TextButton")
 	upgrade.Name = "UpgradeBag"
-	upgrade.Position = UDim2.new(0, 12, 0, 300)
+	upgrade.Position = UDim2.new(0, 12, 0, 360)
 	upgrade.Size = UDim2.new(1, -24, 0, 54)
 	upgrade.BackgroundColor3 = Color3.fromRGB(233, 178, 83)
 	upgrade.BorderSizePixel = 0
@@ -641,8 +711,8 @@ function TradingPostController.Init()
 		card,
 		"Status",
 		statusMessage,
-		UDim2.new(0, 14, 0, 358),
-		UDim2.new(1, -28, 0, 42),
+		UDim2.new(0, 14, 0, 418),
+		UDim2.new(1, -28, 0, 34),
 		12,
 		Color3.fromRGB(255, 247, 218),
 		Enum.Font.GothamBold
@@ -673,6 +743,15 @@ function TradingPostController.Init()
 		statusMessage = "Selling fish..."
 		render()
 		sellFishRemote:FireServer()
+	end)
+	sellMilk.Activated:Connect(function()
+		if pending or snapshot == nil or (snapshot.Materials[Dairy.MilkItemId] or 0) <= 0 then
+			return
+		end
+		pending = true
+		statusMessage = "Selling Milk..."
+		render()
+		sellMilkRemote:FireServer()
 	end)
 	upgrade.Activated:Connect(function()
 		if pending or snapshot == nil or snapshot.UpgradeLevel >= TradingPost.MaxCropCapacityUpgrades then

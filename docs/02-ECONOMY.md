@@ -6,9 +6,9 @@ All numbers here are **starter values** for `src/shared/Config/`. Humans tune th
 
 | Currency | Earned by | Spent on | Notes |
 |---|---|---|---|
-| **Coins** | Selling crops, fish, ore at the Trading Post; quests; daily rewards | Seeds, plots, tools, castle pieces, upgrades, dairy cows | Soft currency. Cap `MaxCoins = 1e12` |
+| **Coins** | Selling crops, fish, ore, and milk at the Trading Post; quests; daily rewards | Seeds, plots, tools, castle pieces, upgrades, dairy cows | Soft currency. Cap `MaxCoins = 1e12` |
 | **Diamonds** | Bought with Robux; rare mining finds; achievements; daily streak | Speed-ups, extra plots, cosmetics, convenience, dairy cows | Premium. Cap `MaxDiamonds = 1e6`. Free income capped at about 3 per day |
-| **Materials** | Mining (stone, iron, gold, gems), fishing (shells), farming (straw) | Castle pieces, tool upgrades | Stored in inventory, not sold at full value |
+| **Materials** | Mining (stone, iron, gold, gems), fishing (shells), farming (straw), dairy (milk) | Castle pieces, tool upgrades | Milk sells for 5 Coins each; other materials are not sold at full value |
 | **XP** | All activities | Player level | Not spendable |
 
 New profiles start with **100 Coins and 10 Diamonds**. Existing saved balances are not changed.

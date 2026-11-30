@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Crops = require(Shared:WaitForChild("Config"):WaitForChild("Crops"))
+local Dairy = require(Shared:WaitForChild("Config"):WaitForChild("Dairy"))
 local Economy = require(Shared:WaitForChild("Config"):WaitForChild("Economy"))
 local Fish = require(Shared:WaitForChild("Config"):WaitForChild("Fish"))
 local TradingPost = require(Shared:WaitForChild("Config"):WaitForChild("TradingPost"))
@@ -124,6 +125,29 @@ local function calculateFishSaleValue(player: Player, items: CropAmounts): (numb
 	return total, nil
 end
 
+local function calculateMilkSaleValue(player: Player, amount: number): (number?, string?)
+	if not validPositiveInteger(amount) then
+		return nil, "You do not have any milk to sell."
+	end
+
+	local price = TradingPost.MilkSellPrice
+	if not validPositiveInteger(price) then
+		warn("[TradingPost] Invalid configured milk sell price")
+		return nil, "Milk cannot be sold right now."
+	end
+
+	local coins = CurrencyService:GetCoins(player)
+	if coins == nil then
+		return nil, "Your data is still loading."
+	end
+
+	local room = Economy.MaxCoins - coins
+	if amount > math.floor(room / price) then
+		return nil, "Your Coins balance is too close to its limit to sell this amount."
+	end
+	return amount * price, nil
+end
+
 local function completeSale(player: Player, action: string, items: CropAmounts, total: number)
 	if not InventoryService:RemoveMany(player, "Crops", items) then
 		respond(player, action, false, "Your crop inventory changed. Please try again.")
@@ -158,6 +182,25 @@ local function completeFishSale(player: Player, items: CropAmounts, total: numbe
 
 	print(string.format("[TradingPost] %d sold fish for %d Coins", player.UserId, total))
 	respond(player, "SellFish", true, string.format("Fish sale complete: +%d Coins.", total), total)
+end
+
+local function completeMilkSale(player: Player, amount: number, total: number)
+	local items: CropAmounts = { [Dairy.MilkItemId] = amount }
+	if not InventoryService:RemoveMany(player, "Materials", items) then
+		respond(player, "SellMilk", false, "Your Milk inventory changed. Please try again.")
+		return
+	end
+
+	if not CurrencyService:AddCoins(player, total, "Sell Milk") then
+		if not InventoryService:AddMany(player, "Materials", items) then
+			warn(string.format("[TradingPost] Could not restore Milk sale for %d", player.UserId))
+		end
+		respond(player, "SellMilk", false, "The sale could not be credited. Your Milk was restored if space allowed.")
+		return
+	end
+
+	print(string.format("[TradingPost] %d sold %d Milk for %d Coins", player.UserId, amount, total))
+	respond(player, "SellMilk", true, string.format("Milk sale complete: +%d Coins.", total), total)
 end
 
 local function handleSellAll(player: Player)
@@ -216,6 +259,27 @@ local function handleSellFish(player: Player)
 		return
 	end
 	completeFishSale(player, items, total)
+end
+
+local function handleSellMilk(player: Player)
+	if not isNearCounter(player) then
+		respond(player, "SellMilk", false, "Move closer to the Trading Post to sell Milk.")
+		return
+	end
+
+	local data = DataService:GetData(player)
+	if data == nil then
+		respond(player, "SellMilk", false, "Your data is still loading.")
+		return
+	end
+
+	local amount = data.Inventory.Materials[Dairy.MilkItemId] or 0
+	local total, failure = calculateMilkSaleValue(player, amount)
+	if total == nil then
+		respond(player, "SellMilk", false, failure or "The Milk sale could not be completed.")
+		return
+	end
+	completeMilkSale(player, amount, total)
 end
 
 local function handleSell(player: Player, cropId: string, amount: number)
@@ -343,6 +407,12 @@ function TradingPostService.Init()
 		end,
 	})
 	Net.OnServerEvent("RequestSellFish", handleSellFish, {
+		RateLimit = 5,
+		ValidateArguments = function(_player, ...)
+			return select("#", ...) == 0
+		end,
+	})
+	Net.OnServerEvent("RequestSellMilk", handleSellMilk, {
 		RateLimit = 5,
 		ValidateArguments = function(_player, ...)
 			return select("#", ...) == 0

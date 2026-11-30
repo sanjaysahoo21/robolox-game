@@ -19,6 +19,7 @@ local REMOTE_CLASSES: { [string]: "RemoteEvent" | "RemoteFunction" } = {
 	RequestInventorySync = "RemoteEvent",
 	RequestSellAll = "RemoteEvent",
 	RequestSellFish = "RemoteEvent",
+	RequestSellMilk = "RemoteEvent",
 	RequestSell = "RemoteEvent",
 	RequestCropCapacityUpgrade = "RemoteEvent",
 	TradingPostResponse = "RemoteEvent",
