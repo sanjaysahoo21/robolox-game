@@ -8,7 +8,7 @@ A cozy farming-and-building tycoon for Roblox, written in Luau. Farm, fish and m
 
 | Island | Contents | Built in |
 |---|---|---|
-| **Countryside Island** | Private farm plots, tractor, borewell, **Hillside** (mining + treasure), **Fishing Yard**, Trading Post | Phases 2–5 |
+| **Countryside Island** | Private farm plots, borewell, **Hillside** (mining + treasure), **Fishing Yard**, Trading Post | Phases 2–5 |
 | **Player Island** | Empty land, ruined castle foundation, building kit, your town | Phase 6 |
 | **World Map** (UI) | Castle list, leagues, Top 10, visit a town | Phase 7 |
 | **Town Island** | 5 jobs, NPC customers with cap | Phase 9 (later) |

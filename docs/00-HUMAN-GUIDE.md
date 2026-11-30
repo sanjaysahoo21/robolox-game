@@ -11,7 +11,7 @@ For the two human developers. The AI agent does not need to read this file.
 | UI logic (buttons, updates, formatting) | ✅ | |
 | UI look (art, icons, layout polish) | Basic functional UI only | ✅ designs and polishes in Studio |
 | World: islands, terrain, water, paths, mountain, lake | ❌ | ✅ builds |
-| 3D models (tractor, crops, castle pieces, boats, docks) | ❌ (placeholders only) | ✅ sources/makes, removes scripts |
+| 3D models (crops, castle pieces, boats, docks) | ❌ (placeholders only) | ✅ sources/makes, removes scripts |
 | Tagging world objects per the contract | ❌ | ✅ (`06-WORLD-CONTRACT-AND-ASSETS.md`) |
 | Animations, sounds, music, VFX | Hooks only | ✅ sources and adds |
 | Game feel and fun | ❌ | ✅ playtests and decides |

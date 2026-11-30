@@ -21,7 +21,7 @@ Rules:
 - `Ready` is derived on read (`now >= ReadyAt`); no server-side ticking timers.
 - A local billboard over each planted crop says `Water to start` until watered, shows a `M:SS` countdown while growing, and switches to `Ready!` at zero. The countdown uses the synced server time.
 - Seeds can be bought at the Seed Shop with either Coins or Diamonds; each crop's prices are configured in `Config/Crops.luau`.
-- Harvest adds 1–3 crops (weighted by tool tier) to Inventory (capacity check; if full, the action is rejected with a message).
+- Harvest adds 1–3 crops to Inventory (capacity check; if full, the action is rejected with a message).
 - Speed-up with Diamonds sets `ReadyAt = now` (see monetization doc). Logged.
 - Wilting is **not** implemented (never punish players for being away).
 
@@ -29,7 +29,7 @@ Rules:
 
 1. Player and profile loaded.
 2. Plot belongs to the player's slot (`PlotService` ownership).
-3. Player/tractor within range of the plot (default 12 studs for hand tools, tractor measured from implement).
+3. Player within interaction range of the plot (default 12 studs for hand tools).
 4. State machine allows the action.
 5. Resources are sufficient (seed in inventory or Coins, water units).
 6. Per-player rate limit on the remote.
@@ -46,34 +46,19 @@ Seeds are bought with Coins at a **Seed Shop** (counter near farm, tagged `SeedS
 - Watering one plot costs 1 unit. Tier upgrades increase capacity and refill speed.
 - Sprinkler tier: waters a radius automatically when crops are planted (automation tier).
 
-## 6. Tractor and implements (Phase 3)
-
-| Tier | Unlock | Behavior |
-|---|---|---|
-| Hand tools | Start | One plot per action |
-| Tractor (rental → owned) | Level 5 | Driving with the plow implement tills every tile it passes over |
-| Seeder implement | Level 8 | Plants the selected crop on tilled tiles driven over, consuming seeds |
-| Sprayer implement | Level 10 | Waters tiles driven over, consuming water |
-| Auto-harvester | Level 14 | Harvests Ready tiles driven over into the trailer |
-| Auto-sprinklers | Level 16 | Waters planted tiles automatically (placed per plot group) |
-
-Server checks each tile-affecting call: tractor owner, implement equipped, tile within implement range, state machine, resources, per-implement cooldown. Never trust client-reported tile lists in bulk without verifying every tile.
-
-**Trailer/backpack:** harvested crops go to inventory (capacity limited). A trailer upgrade raises capacity. Selling is at the Trading Post.
-
-## 7. Trading Post (temporary until Town Island)
+## 6. Trading Post (temporary until Town Island)
 
 - Sells: crops, fish, ore. Prices from config.
 - `SellAll` and `SellItem(itemId, amount)` remotes, validated against the inventory.
 - Replaced later by Farm Mill and Fish Market with same service interface.
 
-## 8. Visuals (client-driven)
+## 7. Visuals (client-driven)
 
 - Crop model stage chosen from `progress` computed from timestamps, updated by the client every few seconds or on proximity.
 - The server keeps only data; crop visuals can be spawned client-side for the owner (and for others on the same server, optional).
 - Tilled soil is a texture/material swap on the tagged tile.
 
-## 9. Acceptance summary
+## 8. Acceptance summary
 
 - Every state transition requires the previous state and passes validation.
 - Offline growth works.
@@ -81,7 +66,7 @@ Server checks each tile-affecting call: tractor owner, implement equipped, tile 
 - All numbers come from config.
 - Works on touch devices.
 
-## 10. Dairy Farm
+## 9. Dairy Farm
 
 - The shared Countryside Dairy Yard is placed beside the Seed Shop and measures 90 by 76 studs. Its three cows use the user's rigged Cow model from Farm Plot 10, with its behavior, animation, and moo-sound scripts preserved. Each cow has a stable ID and milking prompt. Roaming is limited around each home point, and transparent collision-group barriers close the yard perimeter (including the open gate) to cows while still letting players pass.
 - The visible server day lasts 20 minutes and begins at 06:00. A cow can be milked any time after dawn until the next dawn; missed days do not accumulate extra milk.

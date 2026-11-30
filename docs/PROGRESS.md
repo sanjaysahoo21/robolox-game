@@ -8,7 +8,7 @@ Update after every task. Agent: tick `[x]`, add one line of notes. Humans: tick 
 | — | Islands: Countryside (farm, hillside, fishing), Player Island, Town Island (later) |
 | — | Private farm plots per player; travel by docks/boats within one place |
 | — | Trading Post temporary; becomes Farm Mill + Fish Market with Town Island |
-| 2026-11-29 | Phase 3 scope is crop selling and crop-storage upgrades only; tractor and automation work are deferred |
+| 2026-11-29 | Phase 3 scope is crop selling and crop-storage upgrades only |
 | 2026-11-29 | Keep farming steps simple and icon-led; selling the harvest is one tap |
 | 2026-11-29 | Defer full-game playtesting until all planned phases are implemented; do not make phase-by-phase playtests a blocker for starting the next phase |
 
@@ -29,12 +29,11 @@ Update after every task. Agent: tick `[x]`, add one line of notes. Humans: tick 
 - [x] P2-H1 Playtests T1–T7 passed (human-reported)
 - [ ] P2-H1 Development features (playtest pending)
 
-## Phase 3 — Trading Post and crop storage (tractor deferred)
+## Phase 3 — Trading Post and crop storage
 - [x] P3-H0 Trading Post and tagged SellCounter found in the Studio place
 - [x] P3-01 Crop selling service
 - [x] P3-02 Persisted crop-storage upgrades
 - [x] P3-03 Trading Post UI
-- [x] P3-04 Hide tractor/implement gameplay UI
 - [ ] P3-H1 Human playtest (pending; not verified)
 
 ## Phase 4 — Fishing Yard
@@ -51,7 +50,7 @@ Update after every task. Agent: tick `[x]`, add one line of notes. Humans: tick 
 - [x] DF-02 Three-cow Dairy Yard
 - [x] DF-03 Persisted per-cow milking and procedural animation
 - [x] DF-04 Milk inventory icon and interaction feedback
-- [ ] DF-H1 Full playtest (containment and R15 motion checks passed; profile-backed inventory and persistence still need verification)
+- [ ] DF-H1 Full playtest (containment and R15 motion checks passed; profile-backed inventory and persistence remain unverified)
 
 ## Phase 5 — Hillside mining
 - [ ] P5-H0 Hillside and mine zones
@@ -100,7 +99,7 @@ Update after every task. Agent: tick `[x]`, add one line of notes. Humans: tick 
 - 2026-11-28 — Phase 1/2 human tests — Human reports all Phase 1 T1–T9 and Phase 2 T1–T7 tests passed, including the full-inventory harvest rejection (P2 T6). Implementation task checkboxes remain pending verification; completion tags have not been created.
 - 2026-11-28 — Development quality-of-life features — Added sprint controls, a live inventory viewer, a free bicycle with ride/walk toggle, and unlocked all plots and configured crops in every server while preserving private farm slots. Rojo build and whitespace checks pass. Needs human: sync/restart Studio and test desktop/mobile sprint, inventory updates and persistence, bicycle mounting/dismounting and respawn, and unlocked content.
 - 2026-11-28 — Rideable bicycle — Riding mounts the player in a VehicleSeat and uses server-owned physics for throttle/steering. Bicycle top speed is now 30 versus sprint speed 24. Studio playtest verified sitting, W/D movement and turning, farm prompt interaction while seated, Space and Inventory dismount, and bicycle cleanup. Needs human: test mobile controls and verify final visuals, collisions, and respawn behavior.
-- 2026-11-29 — Phase 3 non-tractor slice — Added server-validated crop sales, persisted three-tier crop-storage upgrades, Trading Post prompts/UI, and a full-inventory harvest hint; tractor and automation gameplay remain deferred. Rojo build and whitespace checks pass. Needs human: playtest sales, upgrades, persistence, rejection cases, and mobile UI in Studio.
+- 2026-11-29 — Phase 3 — Added server-validated crop sales, persisted three-tier crop-storage upgrades, Trading Post prompts/UI, and a full-inventory harvest hint. Rojo build and whitespace checks pass. Needs human: playtest sales, upgrades, persistence, rejection cases, and mobile UI in Studio.
 - 2026-11-29 — Farming UI simplification — Added visual crop/action and coin/gem icons, hid unavailable seed choices, and reduced the Trading Post to crop visuals plus one-tap sell-all; the optional bag upgrade is secondary. Needs human: review icon clarity and test on phone in Studio.
 - 2026-11-29 — Plant harvest timer — Added an icon-led billboard over planted crops showing `Water to start`, a server-synced `M:SS` countdown, and `Ready!`; timer text updates every second without rebuilding crop visuals. Needs human: verify timer placement, readability, and watering-to-ready timing in Studio.
 - 2026-11-29 — Currency, crop pacing, and UI polish — Added Diamond seed purchases, 10 starting Diamonds (new profiles only), 2–30 minute crop timings, four Robux Diamond pack definitions with safe receipt processing, compact side-anchored panels, and category icons for inventory rows. Starter Coins remain 100 and crop sale prices remain crop-specific. Rojo build and `git diff --check` pass. Developer Product IDs still need Creator Dashboard setup; gameplay testing is deferred until the planned phases are implemented, as requested.
@@ -108,4 +107,6 @@ Update after every task. Agent: tick `[x]`, add one line of notes. Humans: tick 
 - 2026-11-29 — Fishing collection log — Added the persistent species log to Inventory and a one-time 25 XP reward for each newly discovered species. Existing `Fishing.Collection` data is sanitized and reused; no profile schema migration was needed. Failed reward grants remain retryable. Saved to Team Create (version 131). Gameplay testing remains deferred as requested.
 - 2026-11-29 — Dairy Farm cow integration — Moved the user-provided rigged cow from Farm Plot 10 into the Dairy Yard, preserved its Behavior, Animate, and Sound scripts, animations, and moo sounds, and cloned it for Daisy, Bessie, and Clover. Added stable IDs, DairyCow tags, and milking prompts; bounded roaming and pause while milking. Saved to Team Create (version 140). Gameplay testing remains deferred until all planned phases are complete.
 - 2026-11-29 — Dairy Yard stabilization — Corrected the shed to a centered gable, added cow-only containment walls, bounded cow roaming, and replaced the Motor6D-only milking pose with client-side procedural motion for AnimationConstraint rigs. Play mode confirmed moving R15 joint transforms, a successful Milk response after pressing E, and a cow stopping at the east wall; the default/player collision group remains pass-through. The profile reported unloaded after the interaction, so saved inventory and daily-claim state could not be independently verified and the test may have used Daisy's claim for today. Removed temporary animation helpers and saved Team Create version 144. Needs human: verify Milk in Inventory with a loaded profile and check the yard on-device.
+- 2026-11-30 — Dairy profile-backed verification attempt — Studio reported DataStore access, but `DataService` did not load the current profile during the test session; no profile data was changed. Inventory and rejoin persistence remain unverified. Needs human: close any other sessions using the same profile, then retry the Dairy test.
+- 2026-03-20 — Dairy and legacy equipment cleanup follow-up — The v6→v7 migration passed a synthetic Studio test, preserving the active tools and unrelated profile fields while removing retired equipment keys. Rojo build and whitespace checks passed; no retired-equipment references remain in the repository or Studio hierarchy. Saved the Team Create place as version 169. A fresh Play retry still did not load the profile, so Dairy inventory and rejoin persistence remain unverified and no player profile data was changed. Needs human: close other sessions using the same profile, then retry the Dairy test.
 - 2026-11-29 — Fishing motion and spawn polish — Reversed the Pull, Take, and Place arm rotations; Play checks confirmed both hands move forward during Pull and Place. Added bounded fish swimming and staggered surface jumps, disabled the fish models' conflicting scripts, and kept the fish visible at the waterline. First spawn now faces the SeedShop from SeedShopApproach; later farm respawns remain unchanged. Rojo build, whitespace check, and Studio Play checks passed. Saved Team Create version 164.

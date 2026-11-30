@@ -10,7 +10,7 @@
 | Likes | Inside `Town_<UserId>` or small separate key | Daily like counters |
 | Purchases | Inside profile `Purchases` | Receipt IDs for idempotency |
 
-## 2. Profile v5 (`Player_<UserId>`)
+## 2. Profile v7 (`Player_<UserId>`)
 
 ```lua
 {
@@ -29,7 +29,7 @@
     Capacity = { Crops = 30, Fish = 20, Ore = 40 },
   },
 
-  Tools = { Pickaxe = 1, Rod = 1, Tractor = 0, Bicycle = 1, Implements = {} },
+  Tools = { Pickaxe = 1, Rod = 1, Bicycle = 1 },
 
   Farm = {
     PlotsOwned = 4,
@@ -63,7 +63,7 @@
 
 Sparse tables only store non-empty entries (an empty plot is simply missing).
 
-Profile migrations run sequentially from the saved version. The v4-to-v5 migration initializes `Dairy.LastMilkedDay` while preserving existing profile data.
+Profile migrations run sequentially from the saved version. The v4-to-v5 migration initializes `Dairy.LastMilkedDay` while preserving existing profile data. The v6-to-v7 migration removes retired equipment keys while preserving all other profile data.
 
 ## 2b. Castle layout (`Town_<UserId>`)
 

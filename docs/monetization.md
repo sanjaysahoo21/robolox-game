@@ -23,7 +23,7 @@ The configured bundle sizes are 50, 250, 600, and 1,500 Diamonds. Server-side `P
 | Extra plots | Alternative to Coins |
 | Backpack tiers | Capacity |
 | Castle styles and cosmetic pieces | Same beauty points as free variants |
-| Banners, boat skins, tractor skins | Cosmetic |
+| Banners, boat skins, castle cosmetics | Cosmetic |
 | Skip refill wait on mine cells (optional) | Convenience |
 
 Avoid: selling extra Coins at bad value as the main product, items that raise town score directly, anything that blocks progress unless paid.

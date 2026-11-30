@@ -2,7 +2,7 @@
 
 **Goal:** A clean, working project skeleton where a player joins, gets saved data, has Coins and Diamonds that are managed safely by the server, and sees them on screen. Nothing else.
 
-**Out of scope (do NOT build):** farming, tractor, jobs, NPCs, mining, fishing, castle, world map, shop, monetization, real art. Later phases handle these.
+**Out of scope (do NOT build):** farming, jobs, NPCs, mining, fishing, castle, world map, shop, monetization, real art. Later phases handle these.
 
 **Human-only steps already done before the agent starts** (see the human guide): tools installed, repo created, Rojo syncing, Studio MCP connected, place published with API access enabled, `ProfileStore.luau` placed in `src/shared/Packages/`.
 

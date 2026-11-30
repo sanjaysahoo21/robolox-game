@@ -14,7 +14,6 @@ Mirror every tag in `src/shared/Tags.luau`.
 | `SeedShop` | Part/Model with a prompt | — | Seeds purchase |
 | `TradingPost` | Model | — | TradingPostService |
 | `SellCounter` | Part inside TradingPost | — | Sell prompt |
-| `TractorSpawn` | Part inside a slot | `SlotId` | TractorService |
 | `FishMarket` | Part/Model with a prompt | — | Sell fish; falls back to `SellCounter` |
 | `FishingDock` | Model or BasePart | — | FishingWorldService creates seat and tub |
 | `FishingSeat` | Seat on the dock | — | FishingService |
@@ -47,7 +46,7 @@ The shed contains a tagged `DairyCowShop` counter and a visible market sign. The
 - **Pivot:** pieces and props have a sensible pivot (castle pieces: at footprint corner, on the ground).
 - **Scale:** 1 stud grid; castle `GridCellSize` default 4 studs; characters ~5 studs tall.
 - **No scripts** inside models. Remove all scripts from marketplace models.
-- **Anchored** unless physical (tractor, boat).
+- **Anchored** unless physical (boat).
 - **CollisionFidelity:** Box or Hull for decoration; Default only when needed.
 - **Naming:** `PascalCase_Description` (for example `Crop_Wheat_Stage2`), but code never relies on names.
 - Crop models: 3 stages per crop (`Seedling`, `Growing`, `Ready`) stored in `ReplicatedStorage.Assets.Crops.<CropId>`.
@@ -75,7 +74,7 @@ Rules: never use copyrighted game assets from other games. Never upload content 
 ## 5. Human work lists
 
 ### Phase 2–5 world
-Countryside Island terrain, farm slots (one per max player), borewells, seed shop, Trading Post, dairy yard with three cows, tractor and implements, trailer, lake + docks, fishing props, hillside + cave entrances + mine zones, lighting, ambient sounds, crop/fish/ore icons.
+Countryside Island terrain, farm slots (one per max player), borewells, seed shop, Trading Post, dairy yard with three cows, lake + docks, fishing props, hillside + cave entrances + mine zones, lighting, ambient sounds, crop/fish/ore icons.
 
 ### Phase 6–7
 Player island slots with foundations, kit pieces (start with 10, grow to 40+ before launch), docks, boats, World Map UI art, visit area.

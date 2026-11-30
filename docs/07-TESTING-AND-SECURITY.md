@@ -27,10 +27,6 @@ Add a `docs/TEST-LOG.md` entry per phase: date, tester, device, result, issues.
 - [ ] Other player cannot touch my plots.
 - [ ] Inventory full is handled with a clear message.
 
-### Tractor
-- [ ] Only owner can drive; no flinging/stuck bugs on mobile.
-- [ ] Implements affect only tiles in my slot.
-
 ### Fishing
 - [ ] Catch before the timer or duplicate Catch requests are rejected.
 - [ ] Rarity distribution looks right after many casts.

@@ -12,7 +12,7 @@ Farm, fish and mine on the countryside island. Spend what you earn to restore a 
 3. **Kit-based castle building** (modular grid pieces), not freeform.
 4. **Fair competition:** leagues, monthly seasons, weekly themed showcases, a town score that money alone cannot buy.
 5. **Cooperative, not stealing:** friends can help each other.
-6. **Real farming automation:** manual tractor → automatic harvesters and sprinklers.
+6. **Accessible farming:** clear hand-tool actions with satisfying crop growth and harvest.
 7. **Fair monetization:** Diamonds sell time, convenience and style, not competitive power.
 8. **Staged onboarding:** one loop at a time.
 
@@ -22,7 +22,7 @@ All islands are connected by **docks and boats** (short fade/transition between 
 
 | Island | Purpose |
 |---|---|
-| Countryside Island | Farm plots, tractor, borewell, **Hillside** (mining/treasure), **Fishing Yard**, Trading Post (buys crops, fish, ore) |
+| Countryside Island | Farm plots, borewell, **Hillside** (mining/treasure), **Fishing Yard**, Trading Post (buys crops, fish, ore) |
 | Player Island | Each player's own castle and town |
 | Town Island (later) | 5 jobs, NPC customers; turns the Trading Post into Farm Mill and Fish Market |
 
@@ -33,9 +33,9 @@ All islands are connected by **docks and boats** (short fade/transition between 
 | **First 10 minutes** | Tutorial: till, plant, water, short-timer crop, harvest, sell, first coins | Farm loop only |
 | **First hour** | Buy more plots and seeds, try fishing, buy a better tool | Fishing Yard |
 | **Day 1** | First castle piece placed | Player Island, travel by boat |
-| **Day 2–3** | Tractor, hillside mining, collect stone | Tractor, Hillside |
+| **Day 2–3** | Hillside mining, collect stone | Hillside |
 | **Week 1** | First castle stage restored, first league placement | World Map |
-| **Week 2+** | Automation tiers, castle styles, seasons, showcases | Automation, events |
+| **Week 2+** | Castle styles, seasons, showcases | Styles, events |
 | **Later update** | Jobs, NPC customers, supply chain | Town Island |
 
 Zones unlock one at a time so new players are never overwhelmed.
@@ -57,7 +57,7 @@ Zones unlock one at a time so new players are never overwhelmed.
 ## 5. Progression and levels
 
 - **Player level** from XP (earned by farming, fishing, mining, placing castle pieces). Level gates plots, tools and castle pieces.
-- **Tool tiers** (tractor, rod, pickaxe): Wood → Iron → Steel → Gold (names can change). Higher tiers need materials from other activities, so players cross activities.
+- **Tool tiers** (rod, pickaxe): Wood → Iron → Steel → Gold (names can change). Higher tiers need materials from other activities, so players cross activities.
 - **Backpack capacity** per activity; Trading Post trips are part of the loop.
 
 ## 6. Town score (castle ranking)

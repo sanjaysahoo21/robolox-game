@@ -5,7 +5,7 @@ Read this file at the start of EVERY session. Then read `docs/PROGRESS.md` and t
 ## 1. Project in short
 
 **Kingdom** (working title): Roblox game in **Luau**.
-- **Countryside Island:** private farm plots, tractor, borewell, hillside mining, fishing yard, Trading Post.
+- **Countryside Island:** private farm plots, borewell, hillside mining, fishing yard, Trading Post.
 - **Player Island:** each player restores a castle ruin and builds a town from a modular kit.
 - **World Map:** castles, leagues, Top 10, visit towns.
 - **Town Island** (jobs, NPC customers): designed, built LATER. Do not build it unless the task says so.

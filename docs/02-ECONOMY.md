@@ -74,7 +74,6 @@ Stone, iron, gold and gems are **required** for castle pieces and tool upgrades,
 |---|---|---|---|---|
 | Pickaxe | Wood (free) | Iron | Steel | Gold |
 | Rod | Twig (free) | Bamboo | Carbon | Golden |
-| Tractor | Rental (starter) | Own tractor | Auto-seeder | Auto-harvester |
 
 Upgrade costs combine Coins + Materials (for example, Iron Pickaxe = 400 Coins + 20 Iron Ore).
 

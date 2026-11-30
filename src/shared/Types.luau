@@ -39,9 +39,7 @@ export type PlayerData = {
 	Tools: {
 		Pickaxe: number,
 		Rod: number,
-		Tractor: number,
 		Bicycle: number,
-		Implements: { [string]: number },
 	},
 	Farm: {
 		PlotsOwned: number,
@@ -99,7 +97,7 @@ export type PlayerData = {
 }
 
 local DataTemplate: PlayerData = {
-	Version = 6,
+	Version = 7,
 	Coins = Economy.StartingCoins,
 	Diamonds = Economy.StartingDiamonds,
 	CreatedAt = 0,
@@ -117,9 +115,7 @@ local DataTemplate: PlayerData = {
 	Tools = {
 		Pickaxe = 1,
 		Rod = 1,
-		Tractor = 0,
 		Bicycle = 1,
-		Implements = {},
 	},
 	Farm = {
 		PlotsOwned = FarmConfig.StartingPlots,

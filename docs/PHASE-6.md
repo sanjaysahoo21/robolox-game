@@ -34,7 +34,7 @@
 - **Accept:** requirements enforced; stage persists.
 
 ### P6-06 — TravelService and TravelController
-- `RequestTravel(destination)` from a `Dock`: validate distance, cooldown, no travel while driving a tractor (or auto-dismount). Fade out, move character to the destination `TravelAnchor`, fade in. Optional boat animation.
+- `RequestTravel(destination)` from a `Dock`: validate distance and cooldown. Fade out, move character to the destination `TravelAnchor`, fade in. Optional boat animation.
 - **Accept:** cannot travel without being at a dock; no stuck states.
 
 ### P6-07 — Staged unlock

@@ -13,7 +13,7 @@ Goal: a reason to return every day, without pressure. Rewards are generous and n
 | 5 | Buy a second plot | Plots |
 | 6 | Try fishing (guided) | Fishing Yard |
 | 7 | First castle piece (guided, free) | Player Island and travel |
-| Later | Tractor at level 5, mining at level 6 | Hillside |
+| Later | Mining at level 6 | Hillside |
 
 Store `Retention.TutorialStep`. Allow skipping for returning players. Never show purchase prompts during the tutorial.
 

@@ -56,6 +56,16 @@ local migrations: { [number]: Migration } = {
 		data.Version = 6
 		return data
 	end,
+	[7] = function(data: PlayerData): PlayerData
+		local tools = data.Tools
+		data.Tools = {
+			Pickaxe = tools.Pickaxe,
+			Rod = tools.Rod,
+			Bicycle = tools.Bicycle,
+		}
+		data.Version = 7
+		return data
+	end,
 }
 
 return table.freeze(migrations)

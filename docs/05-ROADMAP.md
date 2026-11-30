@@ -38,20 +38,19 @@ Spec: `systems/farming.md`.
 | P2-05 | [AI] | Borewell and water tank (units, refill by timestamp) | Watering costs units, refills over time even offline |
 | P2-06 | [AI] | Offline growth and stage calculation function (pure) + unit checks via MCP | Crop with `ReadyAt` in the past is Ready on join |
 | P2-07 | [AI] | `FarmController`: proximity prompts / tap UI for till, plant (seed picker), water, harvest; stage visuals from timestamps | Works with mouse and touch |
-| P2-08 | [AI] | Hand-tool version of the loop (no tractor yet), first-use tutorial hooks | Full manual loop plays |
+| P2-08 | [AI] | Hand-tool version of the loop and first-use tutorial hooks | Full manual loop plays |
 | P2-H1 | [H] | Playtest: till, plant, water, wait, harvest, mobile check; tune `Crops` numbers | Loop feels clear |
 
 ---
 
 ## Phase 3 — Trading Post and crop storage
-See [PHASE-3.md](./PHASE-3.md). The current implementation scope is crop selling and persisted crop-capacity upgrades. Tractor spawning, driving, implements, and automation are explicitly deferred and are not active gameplay features.
+See [PHASE-3.md](./PHASE-3.md). The current implementation scope is crop selling and persisted crop-capacity upgrades.
 
 | ID | Owner | Task | Acceptance |
 |---|---|---|---|
 | P3-01 | [AI] | Server-validated crop sales at the Trading Post | Correct configured prices; inventory removed once; Coins respect the cap |
 | P3-02 | [AI] | Persisted crop-storage upgrades | Three tiers add 30 slots each for 250/500/1,000 Coins |
 | P3-03 | [AI] | Simple, icon-first Trading Post UI | Crop icons, one-tap sell-all, and a secondary storage upgrade |
-| P3-04 | [AI] | Hide tractor and implement gameplay UI | Legacy saved fields remain preserved but are not exposed as active features |
 | P3-H1 | [H] | Playtest sales, upgrades, persistence, rejection cases, and mobile UI | Human verification pending |
 
 ---

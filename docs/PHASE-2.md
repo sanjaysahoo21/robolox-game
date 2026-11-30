@@ -2,7 +2,7 @@
 
 **Goal:** On the Countryside Island each player gets a private farm slot and can run the full manual loop: till → plant → water → grow (offline-safe) → harvest → inventory.
 **Specs to read:** `docs/farming.md`, `docs/02-ECONOMY.md` (crops), `docs/04-DATA-MODEL.md`, `docs/06-WORLD-CONTRACT-AND-ASSETS.md`.
-**Out of scope:** tractor, selling (Phase 3), fishing, mining, castle, shop, monetization.
+**Out of scope:** selling (Phase 3), fishing, mining, castle, shop, monetization.
 
 ## Human prerequisites (must be ready before AI tasks)
 - Countryside Island blocked out; `FarmPlotSlot` models (one per max player, `SlotId`), each with `FarmPlot` tiles (`PlotIndex` 1–24) and a `Borewell`.

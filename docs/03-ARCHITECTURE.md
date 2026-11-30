@@ -18,7 +18,6 @@
 | `LevelService` | XP and levels | 2 |
 | `PlotService` | Assigns farm plot slots to players | 2 |
 | `FarmService` | Plot state machine, crops, watering | 2 |
-| `TractorService` | Tractor spawn, implements, range checks | 3 |
 | `TradingPostService` | Sell items, price rules | 3 |
 | `FishingService` | Timed Catch validation, catch animation, loot | 4 |
 | `MiningService` | Cells, hits, loot, regrowth sweep | 5 |
@@ -36,7 +35,7 @@
 | Client controller | Responsibility |
 |---|---|
 | `HudController` | Coins, Diamonds, level, quest arrow |
-| `FarmController`, `TractorController` | Input, plot prompts, visuals per stage |
+| `FarmController` | Input, plot prompts, visuals per stage |
 | `FishingController`, `MiningController` | Input, mini-game UI, effects |
 | `CastleController` | Placement ghost preview, edit mode |
 | `MapController` | World Map UI |
