@@ -108,22 +108,12 @@ local function ensurePlotHoe(player: Player)
 		return
 	end
 
-	local starterGear = player:WaitForChild("StarterGear", 10)
-	if starterGear == nil or not starterGear:IsA("Folder") then
-		warn(string.format("[FarmService] StarterGear is unavailable for %d", player.UserId))
-		return
-	end
-
-	local starterTool = starterGear:FindFirstChild(PLOT_HOE_TOOL_NAME)
-	if starterTool == nil then
-		starterTool = createPlotHoe()
-		starterTool.Parent = starterGear
-	end
-
 	local character = player.Character
-	if character ~= nil and character:FindFirstChild(PLOT_HOE_TOOL_NAME) ~= nil then
+	local equippedTool = if character ~= nil then character:FindFirstChild(PLOT_HOE_TOOL_NAME) else nil
+	if equippedTool ~= nil and equippedTool:IsA("Tool") then
 		return
 	end
+
 	local backpack = player:FindFirstChildOfClass("Backpack")
 	if backpack == nil then
 		local backpackInstance = player:WaitForChild("Backpack", 10)
@@ -135,8 +125,11 @@ local function ensurePlotHoe(player: Player)
 		warn(string.format("[FarmService] Backpack is unavailable for %d", player.UserId))
 		return
 	end
-	if backpack:FindFirstChild(PLOT_HOE_TOOL_NAME) == nil then
-		starterTool:Clone().Parent = backpack
+	local backpackTool = backpack:FindFirstChild(PLOT_HOE_TOOL_NAME)
+	if backpackTool == nil then
+		createPlotHoe().Parent = backpack
+	elseif not backpackTool:IsA("Tool") then
+		warn(string.format("[FarmService] Invalid Plot Hoe instance in Backpack for %d", player.UserId))
 	end
 end
 

@@ -3,6 +3,7 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -47,6 +48,7 @@ type PlotSurfaceStyle = {
 	Material: Enum.Material,
 	Color: Color3,
 }
+type AnimationJoint = Motor6D | AnimationConstraint
 
 local snapshot: any = nil
 local activeView: View = "Closed"
@@ -69,6 +71,7 @@ local visuals: { [string]: Visual } = {}
 local plantTimers: { [string]: PlantTimer } = {}
 local originalPlotSurfaces: { [BasePart]: PlotSurfaceStyle } = {}
 local PLOT_HOE_TOOL_NAME = "PlotHoe"
+local tillingConnection: RBXScriptConnection? = nil
 local cropColors: { [string]: Color3 } = {
 	Radish = Color3.fromRGB(221, 78, 82),
 	Wheat = Color3.fromRGB(224, 180, 78),
@@ -312,7 +315,7 @@ local function renderPlotMenu()
 		local plotData = currentPlotData(slotId, plotIndex)
 		local stage = getLocalStage(plotData)
 		if stage == "Empty" then
-			makeButton("Equip the Plot Hoe and activate near this grass tile", false, nil, "Till")
+			makeButton("Tap Plot Hoe in Inventory to equip, then activate beside this grass tile", false, nil, "Till")
 		elseif stage == "Tilled" then
 			local waterUnits = if snapshot ~= nil then snapshot.WaterUnits else 0
 			makeButton("Water soil for 5-minute preparation", waterUnits > 0, function()
@@ -559,6 +562,93 @@ local function updatePlotGuide()
 	end
 end
 
+local function stopTillingAnimation()
+	if tillingConnection ~= nil then
+		tillingConnection:Disconnect()
+		tillingConnection = nil
+	end
+end
+
+local function easeProgress(startTime: number, endTime: number, elapsed: number): number
+	local progress = math.clamp((elapsed - startTime) / (endTime - startTime), 0, 1)
+	return progress * progress * (3 - 2 * progress)
+end
+
+local function getTillingOffset(jointName: string, elapsed: number): CFrame
+	local windup = easeProgress(0, 0.22, elapsed)
+	local strike = easeProgress(0.22, 0.4, elapsed)
+	local recovery = easeProgress(0.44, 0.94, elapsed)
+	if jointName == "waist" then
+		return CFrame.Angles(math.rad(-7 * windup - 8 * strike + 15 * recovery), 0, 0)
+	elseif jointName == "neck" then
+		return CFrame.Angles(math.rad(-4 * windup - 5 * strike + 9 * recovery), 0, 0)
+	elseif jointName == "rightshoulder" then
+		return CFrame.Angles(
+			math.rad(-20 * windup + 75 * strike - 55 * recovery),
+			0,
+			math.rad(-8 * windup + 5 * strike + 3 * recovery)
+		)
+	elseif jointName == "rightelbow" then
+		return CFrame.Angles(math.rad(12 * windup + 24 * strike - 36 * recovery), 0, 0)
+	elseif jointName == "rightwrist" then
+		return CFrame.Angles(math.rad(-8 * windup + 8 * strike), 0, math.rad(5 * windup - 5 * recovery))
+	elseif jointName == "leftshoulder" then
+		return CFrame.Angles(math.rad(8 * windup + 10 * strike - 18 * recovery), 0, math.rad(-6 * windup + 6 * recovery))
+	elseif jointName == "leftelbow" then
+		return CFrame.Angles(math.rad(6 * windup + 8 * strike - 14 * recovery), 0, 0)
+	end
+	return CFrame.new()
+end
+
+local function playTillingAnimation()
+	stopTillingAnimation()
+	local character = player.Character
+	local humanoid = if character ~= nil then character:FindFirstChildOfClass("Humanoid") else nil
+	if character == nil or humanoid == nil or humanoid.Health <= 0 then
+		return
+	end
+
+	local joints: { [AnimationJoint]: string } = {}
+	for _, descendant in ipairs(character:GetDescendants()) do
+		if not descendant:IsA("Motor6D") and not descendant:IsA("AnimationConstraint") then
+			continue
+		end
+		local jointName = string.lower(string.gsub(descendant.Name, " ", ""))
+		if jointName == "waist"
+			or jointName == "neck"
+			or jointName == "rightshoulder"
+			or jointName == "leftshoulder"
+			or jointName == "rightelbow"
+			or jointName == "leftelbow"
+			or jointName == "rightwrist"
+		then
+			joints[descendant] = jointName
+		end
+	end
+	if next(joints) == nil then
+		warn("[FarmController] Cannot play tilling animation because no compatible character joints were found")
+		return
+	end
+
+	local startedAt = os.clock()
+	tillingConnection = RunService.PreSimulation:Connect(function()
+		if character.Parent == nil or humanoid.Health <= 0 or player.Character ~= character then
+			stopTillingAnimation()
+			return
+		end
+
+		local elapsed = os.clock() - startedAt
+		for joint, jointName in pairs(joints) do
+			if joint.Parent ~= nil then
+				joint.Transform = joint.Transform * getTillingOffset(jointName, elapsed)
+			end
+		end
+		if elapsed >= 0.94 then
+			stopTillingAnimation()
+		end
+	end)
+end
+
 local function connectPlotHoe(instance: Instance)
 	if not instance:IsA("Tool") or instance.Name ~= PLOT_HOE_TOOL_NAME or connectedTools[instance] then
 		return
@@ -580,6 +670,7 @@ local function connectPlotHoe(instance: Instance)
 			return
 		end
 		if stage == "Empty" then
+			playTillingAnimation()
 			remotes.RequestTill:FireServer(slotId, plotIndex)
 		else
 			selectedPlotIndex = plotIndex

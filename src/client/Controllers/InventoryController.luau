@@ -41,6 +41,7 @@ local panel: Frame? = nil
 local itemList: ScrollingFrame? = nil
 local sectionLayout: UIListLayout? = nil
 local gui: ScreenGui? = nil
+local connectedPlotHoeTools: { [Tool]: boolean } = {}
 local GRID_COLUMNS = 2
 local GRID_TILE_HEIGHT = 82
 local GRID_GAP = 8
@@ -341,6 +342,33 @@ local function addCollectionLog(collection: { [string]: boolean })
 	finishGridSection(section, grid, #speciesIds)
 end
 
+local function isPlotHoeEquipped(): boolean
+	local character = player.Character
+	local tool = if character ~= nil then character:FindFirstChild("PlotHoe") else nil
+	return tool ~= nil and tool:IsA("Tool")
+end
+
+local function togglePlotHoe()
+	local character = player.Character
+	local humanoid = if character ~= nil then character:FindFirstChildOfClass("Humanoid") else nil
+	if character == nil or humanoid == nil or humanoid.Health <= 0 then
+		return
+	end
+
+	if isPlotHoeEquipped() then
+		humanoid:UnequipTools()
+		return
+	end
+
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	local tool = if backpack ~= nil then backpack:FindFirstChild("PlotHoe") else nil
+	if tool == nil or not tool:IsA("Tool") then
+		warn("[InventoryController] Plot Hoe is listed but missing from the Backpack")
+		return
+	end
+	humanoid:EquipTool(tool)
+end
+
 local function addToolsSection(tools: ToolCounts)
 	local section, grid = createGridSection("Tools")
 	addTile(grid, "Pickaxe", "Pickaxe", string.format("x %d", tools.Pickaxe), 1, nil, nil)
@@ -362,7 +390,19 @@ local function addToolsSection(tools: ToolCounts)
 	else
 		addTile(grid, "Bicycle", "Bicycle", "NOT OWNED", 3, nil, nil)
 	end
-	addTile(grid, "Till", "Plot Hoe", string.format("x %d", tools.PlotHoe), 4, nil, nil)
+	if tools.PlotHoe > 0 then
+		addTile(
+			grid,
+			"Till",
+			"Plot Hoe",
+			if isPlotHoeEquipped() then "UNEQUIP" else "EQUIP",
+			4,
+			nil,
+			togglePlotHoe
+		)
+	else
+		addTile(grid, "Till", "Plot Hoe", "NOT OWNED", 4, nil, nil)
+	end
 	finishGridSection(section, grid, 4)
 end
 
@@ -401,6 +441,22 @@ local function render()
 	if sectionLayout ~= nil then
 		itemList.CanvasSize = UDim2.new(0, 0, 0, sectionLayout.AbsoluteContentSize.Y + 12)
 	end
+end
+
+local function connectPlotHoe(instance: Instance)
+	if not instance:IsA("Tool") or instance.Name ~= "PlotHoe" or connectedPlotHoeTools[instance] then
+		return
+	end
+	connectedPlotHoeTools[instance] = true
+	instance.Equipped:Connect(render)
+	instance.Unequipped:Connect(render)
+end
+
+local function watchToolContainer(container: Instance)
+	for _, child in container:GetChildren() do
+		connectPlotHoe(child)
+	end
+	container.ChildAdded:Connect(connectPlotHoe)
 end
 
 local function setOpen(isOpen: boolean)
@@ -507,6 +563,16 @@ function InventoryController.Init()
 	sectionLayout = layout
 	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
 		list.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 12)
+	end)
+
+	local backpack = player:WaitForChild("Backpack")
+	watchToolContainer(backpack)
+	if player.Character ~= nil then
+		watchToolContainer(player.Character)
+	end
+	player.CharacterAdded:Connect(function(character)
+		watchToolContainer(character)
+		task.defer(render)
 	end)
 
 	openButton.Activated:Connect(function()
