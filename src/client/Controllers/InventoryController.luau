@@ -387,11 +387,11 @@ local function render()
 	end
 
 	addCountSection("Harvested Crops", snapshot.Crops, snapshot.Capacity.Crops, "Crop")
+	addCountSection("Materials", snapshot.Materials, nil, "Material")
 	addCountSection("Seeds", snapshot.Seeds, nil, "Seed")
 	addCountSection("Fish", snapshot.Fish, snapshot.Capacity.Fish, "Fish")
 	addCollectionLog(snapshot.FishingCollection)
 	addCountSection("Ore", snapshot.Ore, snapshot.Capacity.Ore, "Ore")
-	addCountSection("Materials", snapshot.Materials, nil, "Material")
 	addToolsSection(snapshot.Tools)
 
 	if sectionLayout ~= nil then
