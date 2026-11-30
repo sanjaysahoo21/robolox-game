@@ -8,7 +8,7 @@ Mirror every tag in `src/shared/Tags.luau`.
 
 | Tag | Applied to | Required attributes | Used by |
 |---|---|---|---|
-| `FarmPlotSlot` | Model/Folder: one player's farm area | `SlotId` (number) | PlotService |
+| `FarmPlotSlot` | Model/Folder: one player's farm area | `SlotId` (1..12; starts at the row nearest the Seed Shop, left-to-right, then continues away from the shop) | PlotService |
 | `FarmPlot` | Part (tile) inside a slot | `PlotIndex` (1..24) | FarmService |
 | `Borewell` | Model inside a slot | — | FarmService (water) |
 | `SeedShop` | Part/Model with a prompt | — | Seeds purchase |
