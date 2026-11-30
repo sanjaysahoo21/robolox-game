@@ -203,6 +203,26 @@ function PlotService:GetSlotId(player: Player): number?
 	return if slot then getSlotId(slot) else nil
 end
 
+function PlotService:GetSlotIds(): { number }
+	local slotIds: { number } = {}
+	for _, slot in ipairs(slots) do
+		local slotId = getSlotId(slot)
+		if slotId ~= nil then
+			table.insert(slotIds, slotId)
+		end
+	end
+	return slotIds
+end
+
+function PlotService:GetPlotBySlotId(slotId: number, plotIndex: number): BasePart?
+	for _, slot in ipairs(slots) do
+		if getSlotId(slot) == slotId then
+			return plotsBySlot[slot] and plotsBySlot[slot][plotIndex]
+		end
+	end
+	return nil
+end
+
 function PlotService:GetPlot(player: Player, plotIndex: number): BasePart?
 	local slot = assignments[player]
 	if slot == nil or owners[slot] ~= player then

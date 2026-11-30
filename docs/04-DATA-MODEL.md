@@ -32,8 +32,8 @@
   Tools = { Pickaxe = 1, Rod = 1, Bicycle = 1 },
 
   Farm = {
-    PlotsOwned = 4,
-    Plots = {},        -- sparse: [plotId] = { State, CropId, PlantedAt, WateredAt, ReadyAt }
+    PlotsOwned = 24,
+    Plots = {},        -- sparse: ["slotId:plotIndex"] = { State, CropId, PlantedAt, WateredAt, ReadyAt }
     WaterTank = { Units = 0, UpdatedAt = 0 },
   },
 

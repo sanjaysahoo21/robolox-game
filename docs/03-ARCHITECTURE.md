@@ -56,7 +56,7 @@ Code finds world objects via `CollectionService` tags and attributes, listed in 
 
 ## 5. Islands, slots and travel
 
-- **Countryside** is shared in each server. Each player gets a **private farm plot area** (slot) that other players cannot affect and cannot interact with.
+- **Countryside** is shared in each server. During development, players can use any farm slot; farm progress is stored per player and per slot/plot, never shared between profiles.
 - **Player Island slots:** the world has N identical slot anchors (`IslandSlot` tag). `IslandService` assigns a free slot when a player joins and loads their saved layout into it. Others can see it (read-only).
 - **Travel:** `TravelService` handles `RequestTravel(destination)` from a `Dock`. Server validates distance and cooldown, then moves the character to the destination anchor. Client shows a short fade and a boat animation (optional).
 - **Server size:** start with 12 players. Slot count equals max players.

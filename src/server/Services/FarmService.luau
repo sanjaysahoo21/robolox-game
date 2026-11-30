@@ -58,6 +58,10 @@ local function getPlotsOwned(): number
 	return FarmConfig.MaxPlotCount
 end
 
+local function getPlotKey(slotId: number, plotIndex: number): string
+	return string.format("%d:%d", slotId, plotIndex)
+end
+
 local function createPlotHoe(): Tool
 	local tool = Instance.new("Tool")
 	tool.Name = PLOT_HOE_TOOL_NAME
@@ -146,14 +150,19 @@ local function isUnlocked(player: Player, cropId: string): boolean
 	return LevelService:IsCropUnlocked(player, cropId)
 end
 
-local function getStage(player: Player, data: PlayerData, plotIndex: number): string
-	local key = tostring(plotIndex)
+local function getStage(player: Player, data: PlayerData, slotId: number, plotIndex: number): string
+	local key = getPlotKey(slotId, plotIndex)
 	local plotData = data.Farm.Plots[key]
 	if plotData == nil then
 		return "Empty"
 	end
 	if typeof(plotData) ~= "table" then
-		warn(string.format("[FarmService] Repaired invalid farm record for %d plot %d", player.UserId, plotIndex))
+		warn(string.format(
+			"[FarmService] Repaired invalid farm record for %d slot %d plot %d",
+			player.UserId,
+			slotId,
+			plotIndex
+		))
 		data.Farm.Plots[key] = nil
 		return "Empty"
 	end
@@ -165,7 +174,12 @@ local function getStage(player: Player, data: PlayerData, plotIndex: number): st
 		cropConfig
 	)
 	if invalid then
-		warn(string.format("[FarmService] Repaired invalid farm state for %d plot %d", player.UserId, plotIndex))
+		warn(string.format(
+			"[FarmService] Repaired invalid farm state for %d slot %d plot %d",
+			player.UserId,
+			slotId,
+			plotIndex
+		))
 		data.Farm.Plots[key] = nil
 		return "Empty"
 	end
@@ -219,26 +233,41 @@ local function makeSnapshot(player: Player): { [string]: any }?
 		return nil
 	end
 
+	for index = 1, getPlotsOwned() do
+		local legacyKey = tostring(index)
+		local legacyPlot = data.Farm.Plots[legacyKey]
+		if legacyPlot ~= nil then
+			local currentKey = getPlotKey(slotId, index)
+			if data.Farm.Plots[currentKey] == nil then
+				data.Farm.Plots[currentKey] = legacyPlot
+			end
+			data.Farm.Plots[legacyKey] = nil
+		end
+	end
+
 	local now = os.time()
 	local plots: { [string]: any } = {}
 	local plotsOwned = getPlotsOwned()
-	for index = 1, plotsOwned do
-		local key = tostring(index)
-		local plotData = data.Farm.Plots[key]
-		if plotData ~= nil then
-			local stage = getStage(player, data, index)
-			plotData = data.Farm.Plots[key]
+	local slotIds = PlotService:GetSlotIds()
+	for _, farmSlotId in ipairs(slotIds) do
+		for index = 1, plotsOwned do
+			local key = getPlotKey(farmSlotId, index)
+			local plotData = data.Farm.Plots[key]
 			if plotData ~= nil then
-				plots[key] = {
-					State = plotData.State,
-					CropId = plotData.CropId,
-					PlantedAt = plotData.PlantedAt,
-					WateredAt = plotData.WateredAt,
-					ReadyAt = plotData.ReadyAt,
-					PreparationStartedAt = plotData.PreparationStartedAt,
-					PreparationReadyAt = plotData.PreparationReadyAt,
-					Stage = stage,
-				}
+				local stage = getStage(player, data, farmSlotId, index)
+				plotData = data.Farm.Plots[key]
+				if plotData ~= nil then
+					plots[key] = {
+						State = plotData.State,
+						CropId = plotData.CropId,
+						PlantedAt = plotData.PlantedAt,
+						WateredAt = plotData.WateredAt,
+						ReadyAt = plotData.ReadyAt,
+						PreparationStartedAt = plotData.PreparationStartedAt,
+						PreparationReadyAt = plotData.PreparationReadyAt,
+						Stage = stage,
+					}
+				end
 			end
 		end
 	end
@@ -263,21 +292,45 @@ local function syncPlayer(player: Player)
 	end
 end
 
-local function respond(player: Player, action: string, success: boolean, message: string, plotIndex: number?)
+local function respond(
+	player: Player,
+	action: string,
+	success: boolean,
+	message: string,
+	plotIndex: number?,
+	slotId: number? = nil
+)
 	responseRemote:FireClient(player, {
 		ok = success,
 		reason = message,
 		action = action,
 		plotIndex = plotIndex,
+		slotId = slotId,
 	})
 	if success then
 		syncPlayer(player)
 	end
 end
 
-local function getOwnedPlot(player: Player, plotIndex: number): (BasePart?, PlayerData?, string?)
-	if not validPlotIndex(plotIndex) then
-		return nil, nil, "Invalid plot."
+local function validSlotId(value: any): boolean
+	if typeof(value) ~= "number" or value < 1 or value ~= math.floor(value) then
+		return false
+	end
+	for _, slotId in ipairs(PlotService:GetSlotIds()) do
+		if slotId == value then
+			return true
+		end
+	end
+	return false
+end
+
+local function getFarmPlot(
+	player: Player,
+	slotId: number,
+	plotIndex: number
+): (BasePart?, PlayerData?, string?)
+	if not validSlotId(slotId) or not validPlotIndex(plotIndex) then
+		return nil, nil, "Invalid farm plot."
 	end
 	local data = DataService:GetData(player)
 	if data == nil then
@@ -286,93 +339,108 @@ local function getOwnedPlot(player: Player, plotIndex: number): (BasePart?, Play
 	if plotIndex > getPlotsOwned() then
 		return nil, nil, "This plot is locked."
 	end
-	local plot = PlotService:GetPlot(player, plotIndex)
+	local plot = PlotService:GetPlotBySlotId(slotId, plotIndex)
 	if plot == nil then
-		return nil, nil, "This farm plot is not yours."
+		return nil, nil, "This farm plot is unavailable."
 	end
 	if not PlotService:IsNear(player, plot, FarmConfig.InteractionRange) then
-		return nil, nil, "Move closer to your plot."
+		return nil, nil, "Move closer to this plot."
 	end
 	return plot, data, nil
 end
 
-local function handleTill(player: Player, plotIndex: number)
-	local _, data, failure = getOwnedPlot(player, plotIndex)
+local function handleTill(player: Player, slotId: number, plotIndex: number)
+	local _, data, failure = getFarmPlot(player, slotId, plotIndex)
 	if data == nil then
-		respond(player, "Till", false, failure or "Could not till this plot.", plotIndex)
+		respond(player, "Till", false, failure or "Could not till this plot.", plotIndex, slotId)
 		return
 	end
 	if not hasPlotHoeEquipped(player) then
-		respond(player, "Till", false, "Equip your Plot Hoe to till grass.", plotIndex)
+		respond(player, "Till", false, "Equip your Plot Hoe to till grass.", plotIndex, slotId)
 		return
 	end
-	if getStage(player, data, plotIndex) ~= "Empty" then
-		respond(player, "Till", false, "This plot is already in use.", plotIndex)
+	if getStage(player, data, slotId, plotIndex) ~= "Empty" then
+		respond(player, "Till", false, "This plot is already in use.", plotIndex, slotId)
 		return
 	end
 
-	data.Farm.Plots[tostring(plotIndex)] = {
+	data.Farm.Plots[getPlotKey(slotId, plotIndex)] = {
 		State = "Tilled",
 	}
 	tutorialEvent:Fire(player, "Till")
-	respond(player, "Till", true, "Soil tilled.", plotIndex)
+	respond(player, "Till", true, "Soil tilled.", plotIndex, slotId)
 end
 
-local function handlePlant(player: Player, plotIndex: number, cropId: string)
-	local _, data, failure = getOwnedPlot(player, plotIndex)
+local function handlePlant(player: Player, slotId: number, plotIndex: number, cropId: string)
+	local _, data, failure = getFarmPlot(player, slotId, plotIndex)
 	if data == nil then
-		respond(player, "Plant", false, failure or "Could not plant this plot.", plotIndex)
+		respond(player, "Plant", false, failure or "Could not plant this plot.", plotIndex, slotId)
 		return
 	end
 	local config = getCropConfig(cropId)
 	if config == nil then
-		respond(player, "Plant", false, "That crop is not available.", plotIndex)
+		respond(player, "Plant", false, "That crop is not available.", plotIndex, slotId)
 		return
 	end
 	if not isUnlocked(player, cropId) then
-		respond(player, "Plant", false, "Reach the required level to plant this crop.", plotIndex)
+		respond(player, "Plant", false, "Reach the required level to plant this crop.", plotIndex, slotId)
 		return
 	end
-	if getStage(player, data, plotIndex) ~= "Prepared" then
-		respond(player, "Plant", false, "Water the tilled soil and wait for it to be ready before planting.", plotIndex)
+	if getStage(player, data, slotId, plotIndex) ~= "Prepared" then
+		respond(
+			player,
+			"Plant",
+			false,
+			"Water the tilled soil and wait for it to be ready before planting.",
+			plotIndex,
+			slotId
+		)
 		return
 	end
 	if not InventoryService:Remove(player, "Seeds", cropId, 1) then
-		respond(player, "Plant", false, "You need a seed. Buy one at the Seed Shop.", plotIndex)
+		respond(player, "Plant", false, "You need a seed. Buy one at the Seed Shop.", plotIndex, slotId)
 		return
 	end
 
 	local now = os.time()
-	data.Farm.Plots[tostring(plotIndex)] = {
+	data.Farm.Plots[getPlotKey(slotId, plotIndex)] = {
 		State = "Planted",
 		CropId = cropId,
 		PlantedAt = now,
 	}
 	tutorialEvent:Fire(player, "Plant")
-	respond(player, "Plant", true, cropId .. " planted.", plotIndex)
+	respond(player, "Plant", true, cropId .. " planted.", plotIndex, slotId)
 end
 
-local function handleWater(player: Player, plotIndex: number)
-	local _, data, failure = getOwnedPlot(player, plotIndex)
+local function handleWater(player: Player, slotId: number, plotIndex: number)
+	local _, data, failure = getFarmPlot(player, slotId, plotIndex)
 	if data == nil then
-		respond(player, "Water", false, failure or "Could not water this plot.", plotIndex)
+		respond(player, "Water", false, failure or "Could not water this plot.", plotIndex, slotId)
 		return
 	end
-	local stage = getStage(player, data, plotIndex)
+	local plotKey = getPlotKey(slotId, plotIndex)
+	local stage = getStage(player, data, slotId, plotIndex)
 	if stage == "Tilled" then
 		if updateTank(player, data) < 1 then
-			respond(player, "Water", false, "Your water tank is empty. Pump water at your Borewell.", plotIndex)
+			respond(
+				player,
+				"Water",
+				false,
+				"Your water tank is empty. Pump water at a Borewell.",
+				plotIndex,
+				slotId
+			)
 			return
 		end
 		local now = os.time()
 		data.Farm.WaterTank.Units -= 1
-		data.Farm.Plots[tostring(plotIndex)] = {
+		data.Farm.Plots[plotKey] = {
 			State = "Preparing",
 			PreparationStartedAt = now,
 			PreparationReadyAt = now + FarmConfig.PlotPreparationTimeSeconds,
 		}
 		tutorialEvent:Fire(player, "Prepare")
-		respond(player, "Water", true, "Soil watered. It will be ready to plant in 5 minutes.", plotIndex)
+		respond(player, "Water", true, "Soil watered. It will be ready to plant in 5 minutes.", plotIndex, slotId)
 		return
 	end
 	if stage ~= "Planted" then
@@ -380,27 +448,39 @@ local function handleWater(player: Player, plotIndex: number)
 			then "Soil is already watered. Wait for the preparation timer to finish."
 			elseif stage == "Prepared" then "This plot is ready for planting."
 			else "Till the soil or plant a seed before watering."
-		respond(player, "Water", false, message, plotIndex)
+		respond(player, "Water", false, message, plotIndex, slotId)
 		return
 	end
 	if updateTank(player, data) < 1 then
-		respond(player, "Water", false, "Your water tank is empty. Pump water at your Borewell.", plotIndex)
+		respond(
+			player,
+			"Water",
+			false,
+			"Your water tank is empty. Pump water at a Borewell.",
+			plotIndex,
+			slotId
+		)
 		return
 	end
 
-	local plotData = data.Farm.Plots[tostring(plotIndex)]
+	local plotData = data.Farm.Plots[plotKey]
 	local cropId = plotData and plotData.CropId
 	local cropConfig = if typeof(cropId) == "string" then getCropConfig(cropId) else nil
 	if plotData == nil or cropConfig == nil then
-		warn(string.format("[FarmService] Repaired planted plot without crop config for %d plot %d", player.UserId, plotIndex))
-		data.Farm.Plots[tostring(plotIndex)] = nil
-		respond(player, "Water", false, "This crop data was invalid. The plot has been cleared.", plotIndex)
+		warn(string.format(
+			"[FarmService] Repaired planted plot without crop config for %d slot %d plot %d",
+			player.UserId,
+			slotId,
+			plotIndex
+		))
+		data.Farm.Plots[plotKey] = nil
+		respond(player, "Water", false, "This crop data was invalid. The plot has been cleared.", plotIndex, slotId)
 		return
 	end
 
 	local now = os.time()
 	data.Farm.WaterTank.Units -= 1
-	data.Farm.Plots[tostring(plotIndex)] = {
+	data.Farm.Plots[plotKey] = {
 		State = "Growing",
 		CropId = cropId,
 		PlantedAt = plotData.PlantedAt,
@@ -408,64 +488,83 @@ local function handleWater(player: Player, plotIndex: number)
 		ReadyAt = now + cropConfig.GrowTime,
 	}
 	tutorialEvent:Fire(player, "Water")
-	respond(player, "Water", true, "Watered. Your crop is growing.", plotIndex)
+	respond(player, "Water", true, "Watered. Your crop is growing.", plotIndex, slotId)
 end
 
-local function handleHarvest(player: Player, plotIndex: number)
-	local _, data, failure = getOwnedPlot(player, plotIndex)
+local function handleHarvest(player: Player, slotId: number, plotIndex: number)
+	local _, data, failure = getFarmPlot(player, slotId, plotIndex)
 	if data == nil then
-		respond(player, "Harvest", false, failure or "Could not harvest this plot.", plotIndex)
+		respond(player, "Harvest", false, failure or "Could not harvest this plot.", plotIndex, slotId)
 		return
 	end
-	if getStage(player, data, plotIndex) ~= "Ready" then
-		respond(player, "Harvest", false, "This crop is not ready yet.", plotIndex)
+	if getStage(player, data, slotId, plotIndex) ~= "Ready" then
+		respond(player, "Harvest", false, "This crop is not ready yet.", plotIndex, slotId)
 		return
 	end
 
-	local plotData = data.Farm.Plots[tostring(plotIndex)]
+	local plotKey = getPlotKey(slotId, plotIndex)
+	local plotData = data.Farm.Plots[plotKey]
 	local cropId = plotData and plotData.CropId
 	local cropConfig = if typeof(cropId) == "string" then getCropConfig(cropId) else nil
 	if cropId == nil or cropConfig == nil then
-		warn(string.format("[FarmService] Repaired ready plot without crop config for %d plot %d", player.UserId, plotIndex))
-		data.Farm.Plots[tostring(plotIndex)] = nil
-		respond(player, "Harvest", false, "This crop data was invalid. The plot has been cleared.", plotIndex)
+		warn(string.format(
+			"[FarmService] Repaired ready plot without crop config for %d slot %d plot %d",
+			player.UserId,
+			slotId,
+			plotIndex
+		))
+		data.Farm.Plots[plotKey] = nil
+		respond(player, "Harvest", false, "This crop data was invalid. The plot has been cleared.", plotIndex, slotId)
 		return
 	end
 
 	local amount = math.random(cropConfig.MinYield, cropConfig.MaxYield)
 	if InventoryService:GetFreeSpace(player, "Crops") < amount then
-		respond(player, "Harvest", false, "Your crop inventory is full. Sell crops at the Trading Post to make room.", plotIndex)
+		respond(
+			player,
+			"Harvest",
+			false,
+			"Your crop inventory is full. Sell crops at the Trading Post to make room.",
+			plotIndex,
+			slotId
+		)
 		return
 	end
 	if not InventoryService:Add(player, "Crops", cropId, amount) then
-		respond(player, "Harvest", false, "Your crop inventory is full. Sell crops at the Trading Post to make room.", plotIndex)
+		respond(
+			player,
+			"Harvest",
+			false,
+			"Your crop inventory is full. Sell crops at the Trading Post to make room.",
+			plotIndex,
+			slotId
+		)
 		return
 	end
 
-	data.Farm.Plots[tostring(plotIndex)] = nil
+	data.Farm.Plots[plotKey] = nil
 	data.Stats.CropsHarvested += amount
 	LevelService:AddXP(player, Levels.XPPerHarvest, "Farm harvest")
 	tutorialEvent:Fire(player, "Harvest")
-	respond(player, "Harvest", true, string.format("Harvested %d %s.", amount, cropId), plotIndex)
+	respond(player, "Harvest", true, string.format("Harvested %d %s.", amount, cropId), plotIndex, slotId)
 end
 
 local function handlePump(player: Player)
 	local data = DataService:GetData(player)
-	local slot = PlotService:GetSlot(player)
-	if data == nil or slot == nil then
+	if data == nil then
 		respond(player, "Pump", false, "Your farm is not ready yet.", nil)
 		return
 	end
 
 	local nearWell = false
 	for _, borewell in CollectionService:GetTagged(Tags.Borewell) do
-		if borewell:IsDescendantOf(slot) and PlotService:IsNear(player, borewell, FarmConfig.InteractionRange) then
+		if PlotService:IsNear(player, borewell, FarmConfig.InteractionRange) then
 			nearWell = true
 			break
 		end
 	end
 	if not nearWell then
-		respond(player, "Pump", false, "Move closer to your Borewell.", nil)
+		respond(player, "Pump", false, "Move closer to a Borewell.", nil)
 		return
 	end
 
@@ -628,32 +727,35 @@ function FarmService.Init()
 	end, {
 		ValidateArguments = noArguments,
 	})
-	Net.OnServerEvent("RequestTill", function(player, plotIndex)
-		handleTill(player, plotIndex)
+	Net.OnServerEvent("RequestTill", function(player, slotId, plotIndex)
+		handleTill(player, slotId, plotIndex)
 	end, {
-		ValidateArguments = function(_player, plotIndex)
-			return validPlotIndex(plotIndex)
+		ValidateArguments = function(_player, slotId, plotIndex)
+			return validSlotId(slotId) and validPlotIndex(plotIndex)
 		end,
 	})
-	Net.OnServerEvent("RequestPlant", function(player, plotIndex, cropId)
-		handlePlant(player, plotIndex, cropId)
+	Net.OnServerEvent("RequestPlant", function(player, slotId, plotIndex, cropId)
+		handlePlant(player, slotId, plotIndex, cropId)
 	end, {
-		ValidateArguments = function(_player, plotIndex, cropId)
-			return validPlotIndex(plotIndex) and typeof(cropId) == "string" and getCropConfig(cropId) ~= nil
+		ValidateArguments = function(_player, slotId, plotIndex, cropId)
+			return validSlotId(slotId)
+				and validPlotIndex(plotIndex)
+				and typeof(cropId) == "string"
+				and getCropConfig(cropId) ~= nil
 		end,
 	})
-	Net.OnServerEvent("RequestWater", function(player, plotIndex)
-		handleWater(player, plotIndex)
+	Net.OnServerEvent("RequestWater", function(player, slotId, plotIndex)
+		handleWater(player, slotId, plotIndex)
 	end, {
-		ValidateArguments = function(_player, plotIndex)
-			return validPlotIndex(plotIndex)
+		ValidateArguments = function(_player, slotId, plotIndex)
+			return validSlotId(slotId) and validPlotIndex(plotIndex)
 		end,
 	})
-	Net.OnServerEvent("RequestHarvest", function(player, plotIndex)
-		handleHarvest(player, plotIndex)
+	Net.OnServerEvent("RequestHarvest", function(player, slotId, plotIndex)
+		handleHarvest(player, slotId, plotIndex)
 	end, {
-		ValidateArguments = function(_player, plotIndex)
-			return validPlotIndex(plotIndex)
+		ValidateArguments = function(_player, slotId, plotIndex)
+			return validSlotId(slotId) and validPlotIndex(plotIndex)
 		end,
 	})
 	Net.OnServerEvent("RequestPump", handlePump, {

@@ -40,6 +40,8 @@ type PlantTimer = {
 	Gui: BillboardGui,
 	Label: TextLabel,
 	Plot: BasePart,
+	SlotId: number,
+	PlotIndex: number,
 }
 type PlotSurfaceStyle = {
 	Material: Enum.Material,
@@ -49,6 +51,7 @@ type PlotSurfaceStyle = {
 local snapshot: any = nil
 local activeView: View = "Closed"
 local selectedPlotIndex: number? = nil
+local selectedPlotSlotId: number? = nil
 local lastMessage = ""
 local plotAccessMessage: string? = nil
 local serverTimeOffset = 0
@@ -62,8 +65,8 @@ local plotGuideLabel: TextLabel? = nil
 local plotHighlight: Highlight? = nil
 local connectedPrompts: { [ProximityPrompt]: boolean } = {}
 local connectedTools: { [Tool]: boolean } = {}
-local visuals: { [number]: Visual } = {}
-local plantTimers: { [number]: PlantTimer } = {}
+local visuals: { [string]: Visual } = {}
+local plantTimers: { [string]: PlantTimer } = {}
 local originalPlotSurfaces: { [BasePart]: PlotSurfaceStyle } = {}
 local PLOT_HOE_TOOL_NAME = "PlotHoe"
 local cropColors: { [string]: Color3 } = {
@@ -79,6 +82,7 @@ local cropColors: { [string]: Color3 } = {
 local function closeMenu()
 	activeView = "Closed"
 	selectedPlotIndex = nil
+	selectedPlotSlotId = nil
 	plotAccessMessage = nil
 	if panel ~= nil then
 		panel.Visible = false
@@ -232,11 +236,15 @@ local function updateStatus()
 	statusLabel.Text = lastMessage
 end
 
-local function currentPlotData(plotIndex: number): any
+local function getPlotKey(slotId: number, plotIndex: number): string
+	return string.format("%d:%d", slotId, plotIndex)
+end
+
+local function currentPlotData(slotId: number, plotIndex: number): any
 	if snapshot == nil then
 		return nil
 	end
-	return snapshot.Plots[tostring(plotIndex)]
+	return snapshot.Plots[getPlotKey(slotId, plotIndex)]
 end
 
 local function getCropIds(): { string }
@@ -272,13 +280,13 @@ local function formatRemainingTime(seconds: number): string
 	return string.format("%d:%02d", minutes, secondsPart)
 end
 
-local function sendPlotAction(stage: string, plotIndex: number)
+local function sendPlotAction(stage: string, slotId: number, plotIndex: number)
 	if stage == "Empty" then
-		remotes.RequestTill:FireServer(plotIndex)
+		remotes.RequestTill:FireServer(slotId, plotIndex)
 	elseif stage == "Tilled" or stage == "Planted" then
-		remotes.RequestWater:FireServer(plotIndex)
+		remotes.RequestWater:FireServer(slotId, plotIndex)
 	elseif stage == "Ready" then
-		remotes.RequestHarvest:FireServer(plotIndex)
+		remotes.RequestHarvest:FireServer(slotId, plotIndex)
 	end
 end
 
@@ -291,26 +299,27 @@ local function renderPlotMenu()
 	clearButtons()
 
 	local plotIndex = selectedPlotIndex
-	if plotIndex == nil then
+	local slotId = selectedPlotSlotId
+	if plotIndex == nil or slotId == nil then
 		closeMenu()
 		return
 	end
-	titleLabel.Text = string.format("Farm Plot %d", plotIndex)
+	titleLabel.Text = string.format("Farm %d  ·  Plot %d", slotId, plotIndex)
 
 	if plotAccessMessage ~= nil then
 		makeButton(plotAccessMessage, false, nil)
 	else
-		local plotData = currentPlotData(plotIndex)
+		local plotData = currentPlotData(slotId, plotIndex)
 		local stage = getLocalStage(plotData)
 		if stage == "Empty" then
 			makeButton("Equip the Plot Hoe and activate near this grass tile", false, nil, "Till")
 		elseif stage == "Tilled" then
 			local waterUnits = if snapshot ~= nil then snapshot.WaterUnits else 0
 			makeButton("Water soil for 5-minute preparation", waterUnits > 0, function()
-				sendPlotAction(stage, plotIndex)
+				sendPlotAction(stage, slotId, plotIndex)
 			end, "Water")
 			if waterUnits == 0 then
-				makeButton("Pump water at your Borewell first", false, nil, "Water")
+				makeButton("Pump water at a Borewell first", false, nil, "Water")
 			end
 		elseif stage == "Preparing" then
 			local readyAt = if plotData ~= nil then plotData.PreparationReadyAt else nil
@@ -332,7 +341,7 @@ local function renderPlotMenu()
 				if unlocked and count > 0 then
 					availableSeeds += 1
 					makeButton(cropId, true, function()
-						remotes.RequestPlant:FireServer(plotIndex, cropId)
+						remotes.RequestPlant:FireServer(slotId, plotIndex, cropId)
 					end, "Crop", cropColors[cropId])
 				end
 			end
@@ -341,7 +350,7 @@ local function renderPlotMenu()
 			end
 		elseif stage == "Planted" then
 			makeButton("Water", true, function()
-				sendPlotAction(stage, plotIndex)
+				sendPlotAction(stage, slotId, plotIndex)
 			end, "Water")
 		elseif stage == "Growing" then
 			local cropId = if plotData ~= nil then plotData.CropId else nil
@@ -349,7 +358,7 @@ local function renderPlotMenu()
 			makeButton("Growing", false, nil, "Crop", cropColor)
 		elseif stage == "Ready" then
 			makeButton("Harvest", true, function()
-				sendPlotAction(stage, plotIndex)
+				sendPlotAction(stage, slotId, plotIndex)
 			end, "Harvest")
 		else
 			makeButton("Plot data needs refreshing", false, nil)
@@ -367,6 +376,7 @@ local function renderSeedShop()
 	panel.Visible = true
 	activeView = "SeedShop"
 	selectedPlotIndex = nil
+	selectedPlotSlotId = nil
 	clearButtons()
 	titleLabel.Text = "Seed Shop"
 
@@ -393,6 +403,7 @@ local function renderBorewell()
 	panel.Visible = true
 	activeView = "Borewell"
 	selectedPlotIndex = nil
+	selectedPlotSlotId = nil
 	clearButtons()
 	titleLabel.Text = "Borewell"
 
@@ -426,70 +437,69 @@ local function getTaggedSlot(instance: Instance): Instance?
 	return nil
 end
 
-local function getOwnedPlot(index: number): BasePart?
-	local slotId = player:GetAttribute("FarmSlotId")
-	if typeof(slotId) ~= "number" then
-		return nil
-	end
-	for _, instance in CollectionService:GetTagged(Tags.FarmPlot) do
-		if instance:IsA("BasePart") and instance:GetAttribute("PlotIndex") == index then
-			local slot = getTaggedSlot(instance)
-			if slot ~= nil and slot:GetAttribute("SlotId") == slotId then
-				return instance
-			end
-		end
-	end
-	return nil
-end
-
-local function getGuidedPlot(): (number?, BasePart?, number?, string?)
+local function getGuidedPlot(): (number?, number?, BasePart?, number?, string?)
 	if snapshot == nil then
-		return nil, nil, nil, nil
+		return nil, nil, nil, nil, nil
 	end
 	local character = player.Character
 	local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
 	if root == nil or not root:IsA("BasePart") then
-		return nil, nil, nil, nil
+		return nil, nil, nil, nil, nil
 	end
 
+	local bestSlotId: number? = nil
 	local bestIndex: number? = nil
 	local bestPlot: BasePart? = nil
 	local bestStage: string? = nil
 	local bestPriority = math.huge
 	local bestDistance = math.huge
-	for index = 1, snapshot.PlotsOwned do
-		local plot = getOwnedPlot(index)
-		local stage = getLocalStage(currentPlotData(index))
-		local priority = if stage == "Tilled" then 1
-			elseif stage == "Prepared" then 2
-			elseif stage == "Planted" then 3
-			elseif stage == "Ready" then 4
-			elseif stage == "Empty" then 5
-			elseif stage == "Preparing" then 6
-			elseif stage == "Growing" then 7
-			else math.huge
-		if plot ~= nil and priority < math.huge then
-			local distance = (plot.Position - root.Position).Magnitude
-			if priority < bestPriority or (priority == bestPriority and distance < bestDistance) then
-				bestIndex = index
-				bestPlot = plot
-				bestStage = stage
-				bestPriority = priority
-				bestDistance = distance
+	for _, instance in CollectionService:GetTagged(Tags.FarmPlot) do
+		if instance:IsA("BasePart") then
+			local slot = getTaggedSlot(instance)
+			local slotId = if slot ~= nil then slot:GetAttribute("SlotId") else nil
+			local index = instance:GetAttribute("PlotIndex")
+			if typeof(slotId) == "number"
+				and slotId >= 1
+				and slotId == math.floor(slotId)
+				and typeof(index) == "number"
+				and index >= 1
+				and index <= snapshot.PlotsOwned
+				and index == math.floor(index)
+			then
+				local stage = getLocalStage(currentPlotData(slotId, index))
+				local priority = if stage == "Tilled" then 1
+					elseif stage == "Prepared" then 2
+					elseif stage == "Planted" then 3
+					elseif stage == "Ready" then 4
+					elseif stage == "Empty" then 5
+					elseif stage == "Preparing" then 6
+					elseif stage == "Growing" then 7
+					else math.huge
+				if priority < math.huge then
+					local distance = (instance.Position - root.Position).Magnitude
+					if priority < bestPriority or (priority == bestPriority and distance < bestDistance) then
+						bestSlotId = slotId
+						bestIndex = index
+						bestPlot = instance
+						bestStage = stage
+						bestPriority = priority
+						bestDistance = distance
+					end
+				end
 			end
 		end
 	end
 	local bestDistanceValue: number? = if bestIndex ~= nil then bestDistance else nil
-	return bestIndex, bestPlot, bestDistanceValue, bestStage
+	return bestSlotId, bestIndex, bestPlot, bestDistanceValue, bestStage
 end
 
-local function countMadePlots(): number
+local function countMadePlots(slotId: number): number
 	if snapshot == nil then
 		return 0
 	end
 	local count = 0
 	for index = 1, snapshot.PlotsOwned do
-		if getLocalStage(currentPlotData(index)) ~= "Empty" then
+		if getLocalStage(currentPlotData(slotId, index)) ~= "Empty" then
 			count += 1
 		end
 	end
@@ -518,24 +528,24 @@ local function updatePlotGuide()
 		return
 	end
 
-	local index, plot, distance, stage = getGuidedPlot()
+	local slotId, index, plot, distance, stage = getGuidedPlot()
 	plotHighlight.Adornee = plot
 	plotHighlight.Enabled = plot ~= nil
-	local madePlots = countMadePlots()
-	if index == nil then
-		plotGuideLabel.Text = "No farm actions are available right now."
+	if index == nil or slotId == nil then
+		plotGuideLabel.Text = "No farm plots are available right now."
 	elseif distance ~= nil and distance > FarmConfig.InteractionRange then
-		plotGuideLabel.Text = string.format("Plot Hoe  ·  Move closer to highlighted plot %d.", index)
+		plotGuideLabel.Text = string.format("Plot Hoe  ·  Move closer to Farm %d, Plot %d.", slotId, index)
 	else
 		local preparationText = ""
 		if stage == "Preparing" then
-			local plotData = currentPlotData(index)
+			local plotData = currentPlotData(slotId, index)
 			local readyAt = if plotData ~= nil then plotData.PreparationReadyAt else nil
 			local remaining = if typeof(readyAt) == "number"
 				then readyAt - (os.time() + serverTimeOffset)
 				else FarmConfig.PlotPreparationTimeSeconds
 			preparationText = "Soil prep: " .. formatRemainingTime(remaining) .. "."
 		end
+		local madePlots = countMadePlots(slotId)
 		local instructions = if stage == "Empty"
 			then string.format("Activate to till grass (%d/%d made).", madePlots, snapshot.PlotsOwned)
 			elseif stage == "Tilled" then "Use the plot prompt to water the soil."
@@ -545,7 +555,7 @@ local function updatePlotGuide()
 			elseif stage == "Growing" then "Crop growing; return when it is ready."
 			elseif stage == "Ready" then "Use the plot prompt to harvest."
 			else "Follow the plot prompt."
-		plotGuideLabel.Text = string.format("Plot Hoe  ·  Plot %d  ·  %s", index, instructions)
+		plotGuideLabel.Text = string.format("Plot Hoe  ·  Farm %d, Plot %d  ·  %s", slotId, index, instructions)
 	end
 end
 
@@ -557,8 +567,8 @@ local function connectPlotHoe(instance: Instance)
 	instance.Equipped:Connect(updatePlotGuide)
 	instance.Unequipped:Connect(updatePlotGuide)
 	instance.Activated:Connect(function()
-		local plotIndex, _, distance, stage = getGuidedPlot()
-		if plotIndex == nil then
+		local slotId, plotIndex, _, distance, stage = getGuidedPlot()
+		if plotIndex == nil or slotId == nil then
 			lastMessage = "There are no available farm plots to work on."
 			updateStatus()
 			updatePlotGuide()
@@ -570,9 +580,10 @@ local function connectPlotHoe(instance: Instance)
 			return
 		end
 		if stage == "Empty" then
-			remotes.RequestTill:FireServer(plotIndex)
+			remotes.RequestTill:FireServer(slotId, plotIndex)
 		else
 			selectedPlotIndex = plotIndex
+			selectedPlotSlotId = slotId
 			plotAccessMessage = nil
 			lastMessage = ""
 			renderPlotMenu()
@@ -590,19 +601,19 @@ local function watchTools(container: Instance)
 	container.ChildAdded:Connect(connectPlotHoe)
 end
 
-local function removeVisual(index: number)
-	local visual = visuals[index]
+local function removeVisual(key: string)
+	local visual = visuals[key]
 	if visual ~= nil then
 		visual.Model:Destroy()
-		visuals[index] = nil
+		visuals[key] = nil
 	end
 end
 
-local function removePlantTimer(index: number)
-	local timer = plantTimers[index]
+local function removePlantTimer(key: string)
+	local timer = plantTimers[key]
 	if timer ~= nil then
 		timer.Gui:Destroy()
-		plantTimers[index] = nil
+		plantTimers[key] = nil
 	end
 end
 
@@ -625,8 +636,8 @@ local function setPlotSurface(plot: BasePart, isGrass: boolean)
 	end
 end
 
-local function createPlantTimer(index: number, plot: BasePart): PlantTimer
-	removePlantTimer(index)
+local function createPlantTimer(key: string, slotId: number, plotIndex: number, plot: BasePart): PlantTimer
+	removePlantTimer(key)
 
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "LocalCropTimer"
@@ -676,8 +687,10 @@ local function createPlantTimer(index: number, plot: BasePart): PlantTimer
 		Gui = billboard,
 		Label = label,
 		Plot = plot,
+		SlotId = slotId,
+		PlotIndex = plotIndex,
 	}
-	plantTimers[index] = timer
+	plantTimers[key] = timer
 	return timer
 end
 
@@ -721,8 +734,8 @@ local function addPlantPart(
 	part.Parent = model
 end
 
-local function createVisual(index: number, plot: BasePart, stage: string, cropId: string?)
-	removeVisual(index)
+local function createVisual(key: string, plot: BasePart, stage: string, cropId: string?)
+	removeVisual(key)
 	if stage == "Empty" or stage == "Invalid" then
 		return
 	end
@@ -761,7 +774,7 @@ local function createVisual(index: number, plot: BasePart, stage: string, cropId
 		local targetPivotY = plot.Position.Y + plot.Size.Y * 0.5 + 0.06 - bottomOffset
 		cropModel:PivotTo(CFrame.new(plot.Position.X, targetPivotY, plot.Position.Z) * pivot.Rotation)
 		cropModel.Parent = Workspace
-		visuals[index] = {
+		visuals[key] = {
 			Signature = stage .. ":" .. tostring(cropId),
 			Model = cropModel,
 		}
@@ -849,7 +862,7 @@ local function createVisual(index: number, plot: BasePart, stage: string, cropId
 	end
 
 	model.Parent = Workspace
-	visuals[index] = {
+	visuals[key] = {
 		Signature = stage .. ":" .. tostring(cropId),
 		Model = model,
 	}
@@ -857,61 +870,77 @@ end
 
 local function refreshVisuals()
 	if snapshot == nil then
-		for index in pairs(visuals) do
-			removeVisual(index)
+		for key in pairs(visuals) do
+			removeVisual(key)
 		end
-		for index in pairs(plantTimers) do
-			removePlantTimer(index)
+		for key in pairs(plantTimers) do
+			removePlantTimer(key)
 		end
 		return
 	end
 
-	for index = 1, snapshot.PlotsOwned do
-		local plot = getOwnedPlot(index)
-		if plot ~= nil then
-			local plotData = currentPlotData(index)
-			local stage, progress = getLocalStage(plotData)
-			setPlotSurface(plot, stage == "Empty")
-			if stage == "Planted" or stage == "Growing" or stage == "Ready" then
-				local timer = plantTimers[index]
-				if timer == nil or timer.Plot ~= plot or timer.Gui.Parent ~= plot then
-					timer = createPlantTimer(index, plot)
+	local activeKeys: { [string]: boolean } = {}
+	for _, instance in CollectionService:GetTagged(Tags.FarmPlot) do
+		if instance:IsA("BasePart") then
+			local slot = getTaggedSlot(instance)
+			local slotId = if slot ~= nil then slot:GetAttribute("SlotId") else nil
+			local plotIndex = instance:GetAttribute("PlotIndex")
+			if typeof(slotId) == "number"
+				and slotId >= 1
+				and slotId == math.floor(slotId)
+				and typeof(plotIndex) == "number"
+				and plotIndex >= 1
+				and plotIndex <= snapshot.PlotsOwned
+				and plotIndex == math.floor(plotIndex)
+			then
+				local key = getPlotKey(slotId, plotIndex)
+				activeKeys[key] = true
+				local plotData = currentPlotData(slotId, plotIndex)
+				local stage, progress = getLocalStage(plotData)
+				setPlotSurface(instance, stage == "Empty")
+				if stage == "Planted" or stage == "Growing" or stage == "Ready" then
+					local timer = plantTimers[key]
+					if timer == nil or timer.Plot ~= instance or timer.Gui.Parent ~= instance then
+						timer = createPlantTimer(key, slotId, plotIndex, instance)
+					end
+					updatePlantTimer(timer, plotData)
+				else
+					removePlantTimer(key)
 				end
-				updatePlantTimer(timer, plotData)
-			else
-				removePlantTimer(index)
+				if stage == "Growing" then
+					stage = if progress < 0.5 then "Seedling" else "Growing"
+				end
+				local cropId = if plotData ~= nil then plotData.CropId else nil
+				local signature = stage .. ":" .. tostring(cropId)
+				local current = visuals[key]
+				if stage == "Empty" or stage == "Invalid" then
+					removeVisual(key)
+				elseif current == nil or current.Signature ~= signature then
+					createVisual(key, instance, stage, cropId)
+				end
 			end
-			if stage == "Growing" then
-				stage = if progress < 0.5 then "Seedling" else "Growing"
-			end
-			local cropId = if plotData ~= nil then plotData.CropId else nil
-			local signature = stage .. ":" .. tostring(cropId)
-			local current = visuals[index]
-			if stage == "Empty" or stage == "Invalid" then
-				removeVisual(index)
-			elseif current == nil or current.Signature ~= signature then
-				createVisual(index, plot, stage, cropId)
-			end
-		else
-			removeVisual(index)
-			removePlantTimer(index)
 		end
 	end
 
-	for index in pairs(plantTimers) do
-		if index > snapshot.PlotsOwned then
-			removePlantTimer(index)
+	for key in pairs(visuals) do
+		if not activeKeys[key] then
+			removeVisual(key)
+		end
+	end
+	for key in pairs(plantTimers) do
+		if not activeKeys[key] then
+			removePlantTimer(key)
 		end
 	end
 end
 
 local function refreshPlantTimers()
-	for index, timer in pairs(plantTimers) do
-		local plotData = currentPlotData(index)
+	for key, timer in pairs(plantTimers) do
+		local plotData = currentPlotData(timer.SlotId, timer.PlotIndex)
 		local stage = getLocalStage(plotData)
 		local hasPlant = stage == "Planted" or stage == "Growing" or stage == "Ready"
 		if timer.Plot.Parent == nil or not hasPlant then
-			removePlantTimer(index)
+			removePlantTimer(key)
 		else
 			updatePlantTimer(timer, plotData)
 		end
@@ -929,11 +958,16 @@ local function openPrompt(prompt: ProximityPrompt)
 		if typeof(index) == "number" then
 			selectedPlotIndex = index
 			local slot = if plot then getTaggedSlot(plot) else nil
-			local farmSlotId = if snapshot ~= nil then snapshot.SlotId else player:GetAttribute("FarmSlotId")
-			if typeof(farmSlotId) ~= "number" or snapshot == nil then
+			local slotId = if slot ~= nil then slot:GetAttribute("SlotId") else nil
+			selectedPlotSlotId = if typeof(slotId) == "number"
+				and slotId >= 1
+				and slotId == math.floor(slotId)
+				then slotId
+				else nil
+			if snapshot == nil then
 				plotAccessMessage = "Your farm is still loading."
-			elseif slot == nil or slot:GetAttribute("SlotId") ~= farmSlotId then
-				plotAccessMessage = "This plot belongs to another player's farm."
+			elseif selectedPlotSlotId == nil then
+				plotAccessMessage = "This farm plot is unavailable."
 			elseif index > snapshot.PlotsOwned then
 				plotAccessMessage = "This plot is locked."
 			else
@@ -1188,7 +1222,8 @@ function FarmController.Start()
 			refreshPlantTimers()
 			if activeView == "Plot"
 				and selectedPlotIndex ~= nil
-				and getLocalStage(currentPlotData(selectedPlotIndex)) == "Preparing"
+				and selectedPlotSlotId ~= nil
+				and getLocalStage(currentPlotData(selectedPlotSlotId, selectedPlotIndex)) == "Preparing"
 			then
 				renderPlotMenu()
 			end

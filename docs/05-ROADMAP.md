@@ -33,8 +33,8 @@ Spec: `systems/farming.md`.
 |---|---|---|---|
 | P2-01 | [AI] | `Config/Crops.luau`, `Config/Levels.luau`, `Types` for farm data, `Tags.luau` | Values match `02-ECONOMY.md` |
 | P2-02 | [AI] | `InventoryService` (add/remove/capacity) and `LevelService` (XP, levels) | Capacity and invalid amounts rejected |
-| P2-03 | [AI] | `PlotService`: assign `FarmPlotSlot` to joining player, free on leave, ownership attribute | Two players get different slots; slot reused after leave |
-| P2-04 | [AI] | `FarmService` plot state machine (Empty → Tilled → Preparing → Prepared → Planted → Growing → Ready → Harvest) with timestamps, tool checks, range checks | Cannot skip states, cannot touch other players' plots |
+| P2-03 | [AI] | `PlotService`: assign a `FarmPlotSlot` as spawn area, free on leave, ownership attribute | Two players get different spawn slots; slot reused after leave |
+| P2-04 | [AI] | `FarmService` plot state machine (Empty → Tilled → Preparing → Prepared → Planted → Growing → Ready → Harvest) with timestamps, tool checks, range checks | Cannot skip states; plot progress stays private to each player's profile |
 | P2-05 | [AI] | Borewell and water tank (units, refill by timestamp) | Watering costs units, refills over time even offline |
 | P2-06 | [AI] | Offline growth and stage calculation function (pure) + unit checks via MCP | Crop with `ReadyAt` in the past is Ready on join |
 | P2-07 | [AI] | `FarmController`: proximity prompts / tap UI for till, plant (seed picker), water, harvest; stage visuals from timestamps | Works with mouse and touch |

@@ -1,6 +1,6 @@
 # PHASE 2 — Farm plots and crops (hand tools)
 
-**Goal:** On the Countryside Island each player gets a private farm slot and can run the full manual loop: till → plant → water → grow (offline-safe) → harvest → inventory.
+**Goal:** On the Countryside Island each player can use every farm slot and run the full manual loop: till → water soil → prepare → plant → water crop → grow (offline-safe) → harvest → inventory. Progress is stored separately in each player's profile, keyed by farm slot and plot.
 **Specs to read:** `docs/farming.md`, `docs/02-ECONOMY.md` (crops), `docs/04-DATA-MODEL.md`, `docs/06-WORLD-CONTRACT-AND-ASSETS.md`.
 **Out of scope:** selling (Phase 3), fishing, mining, castle, shop, monetization.
 
@@ -23,16 +23,16 @@
 - **Accept:** overfilling rejected, no negatives, level-ups correct.
 
 ### P2-03 — PlotService (slot assignment)
-- On data loaded, assign a free `FarmPlotSlot` to the player; store `SlotId` in memory (not saved); free on leave; set ownership attribute on the slot.
-- Spawn the player in front of the SeedShop on first join while still assigning their private farm slot; later respawns return to that slot's first plot.
+- On data loaded, assign a `FarmPlotSlot` as the player's spawn area; store `SlotId` in memory (not saved); free on leave.
+- Spawn the player in front of the SeedShop on first join; later respawns return to their assigned spawn area's first plot.
 - **Accept:** two players get different slots; slot reused after leave; none left unassigned when slots run out (kick with message or queue).
 
 ### P2-04 — FarmService state machine
-- Remotes: `RequestTill(plotIndex)`, `RequestPlant(plotIndex, cropId)`, `RequestWater(plotIndex)`, `RequestHarvest(plotIndex)`.
-- States per `farming.md` section 2. Server validates: loaded, owns slot, range, state, resources, rate limit.
-- Saved sparse in `Farm.Plots` with `PlantedAt`, `WateredAt`, `ReadyAt`.
+- Remotes: `RequestTill(slotId, plotIndex)`, `RequestPlant(slotId, plotIndex, cropId)`, `RequestWater(slotId, plotIndex)`, `RequestHarvest(slotId, plotIndex)`.
+- States per `farming.md` section 2. Server validates: loaded, slot/plot exists, range, state, resources, rate limit.
+- Saved sparse in the player's `Farm.Plots`, keyed by slot and plot, with `PlantedAt`, `WateredAt`, and `ReadyAt`.
 - Harvest: yield 1–3 weighted, add via InventoryService, grant XP, reset the plot.
-- **Accept:** cannot skip states, act on other slots, or from far away; seeds deducted once.
+- **Accept:** cannot skip states or act from far away; progress remains per-player and per-slot; seeds deducted once.
 
 ### P2-05 — Borewell and water tank
 - `RequestPump()` near `Borewell`; tank units stored with `UpdatedAt`; lazy refill calculation on read.
@@ -61,7 +61,7 @@
 | T1 | Hoe a grass cell → water soil → wait 5 min → plant radish → water crop → wait 2 min → harvest | Crops in inventory, XP and level up |
 | T2 | Water tilled soil, leave and rejoin after 5 min | Plot is Prepared on join |
 | T3 | Plant, water, leave and rejoin after the crop timer | Plot is Ready on join |
-| T4 | Two players | Separate slots, no interaction |
+| T4 | Two players use the same farm slot | Each sees only their own saved plot state |
 | T5 | Out-of-range actions (use `/` test tools) | Rejected |
 | T6 | Empty tank watering | Rejected with message |
 | T7 | Full inventory harvest | Rejected clearly |
@@ -71,4 +71,4 @@
 
 Implementation decisions: purchased seeds use a separate uncapped seed pouch (developer selected); crop capacity applies only to harvested produce. The Phase 2 starter progression is 100 XP per harvest and `100 × currentLevel` XP per next level, approved for this prototype and subject to playtest tuning.
 
-Development availability: all 24 plots in each player's assigned slot and all configured crops are unlocked in every server until final progression rules are planned. Farm slots remain private. Sprint, an inventory viewer, and a free starting bicycle are added as development quality-of-life features.
+Development availability: all 24 plots in every farm slot and all configured crops are unlocked in every server until final progression rules are planned. Every player can use any slot, while plot state stays in that player's separate profile. Sprint, an inventory viewer, and a free starting bicycle are added as development quality-of-life features.

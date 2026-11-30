@@ -52,7 +52,7 @@ Add a `docs/TEST-LOG.md` entry per phase: date, tester, device, result, issues.
 ## 3. Security principles
 
 1. **Server owns state.** No client value is trusted: not amounts, positions, success flags, timestamps or item IDs.
-2. **Validate every remote**: types, ranges, existence, ownership, distance, state, cooldown, rate limit.
+2. **Validate every remote**: types, ranges, existence, relevant ownership or profile scope, distance, state, cooldown, rate limit.
 3. **Idempotency** for anything that grants value (harvest, claim, purchase, quest, daily).
 4. **No remotes that set currency, inventory or progress.** Only requests for actions.
 5. **Atomic spend-and-grant**: deduct and apply in one server function; if saving fails, roll back in memory.

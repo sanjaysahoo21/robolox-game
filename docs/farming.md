@@ -2,9 +2,9 @@
 
 ## 1. Concept
 
-Each player has **private farm plots** in their own slot on the Countryside Island. Other players cannot see changes happen to them in a way that lets them interact, and cannot harvest or water them (co-op help is a later opt-in feature).
+Each player's profile stores independent farm progress for every farm slot and plot on the Countryside Island. During development, the player can use any farm slot; one player's plot state never appears in another player's save.
 
-Loop: **Till → Water soil → Prepare → Plant → Water crop → Grow → Harvest → Sell all at the Trading Post.** Each player starts with 24 grass cells and uses the Plot Hoe to make usable plots.
+Loop: **Till → Water soil → Prepare → Plant → Water crop → Grow → Harvest → Sell all at the Trading Post.** Each farm slot has 24 grass cells; during development, each player can use every slot and has independent saved progress.
 
 ## 2. Plot state machine
 
@@ -19,7 +19,7 @@ Loop: **Till → Water soil → Prepare → Plant → Water crop → Grow → Ha
 | `Ready` | Can be harvested | Harvest → `Empty` (or `Tilled` if "keep tilled" upgrade) |
 
 Rules:
-- Tilling requires the equipped Plot Hoe; the server also checks plot ownership and interaction range.
+- Tilling requires the equipped Plot Hoe; the server checks that the farm slot and plot exist and that the player is within interaction range.
 - Watering tilled soil consumes one tank unit and starts a persisted five-minute preparation timer. Seeds cannot be planted until it finishes.
 - After planting, water the crop separately to start crop growth. Stage progress = `(now - WateredAt) / growTime`.
 - `Ready` is derived on read (`now >= ReadyAt`); no server-side ticking timers.
@@ -33,7 +33,7 @@ Rules:
 ## 3. Server validation (every action)
 
 1. Player and profile loaded.
-2. Plot belongs to the player's slot (`PlotService` ownership).
+2. Farm slot and plot exist; plot progress is read from the acting player's profile and keyed by slot and plot.
 3. Player within interaction range of the plot (default 12 studs).
 4. Tilling requires the Plot Hoe to be equipped; the state machine allows the action.
 5. Resources are sufficient (seed in inventory or Coins, water units).
@@ -46,7 +46,7 @@ Seeds are bought with Coins at a **Seed Shop** (counter near farm, tagged `SeedS
 
 ## 5. Water: borewell and tank
 
-- Each slot has a `Borewell`. Player interacts to **pump** water into their **water tank** (units).
+- Each slot has a `Borewell`. Player can interact with any nearby Borewell to **pump** water into their **water tank** (units).
 - Tank: capacity by tier; refills slowly over time using `WaterTank.UpdatedAt` (timestamp). Starter: capacity 20, refill 1 unit / 60 s.
 - Watering one plot costs 1 unit. Tier upgrades increase capacity and refill speed.
 - Sprinkler tier: waters a radius automatically when crops are planted (automation tier).
@@ -60,7 +60,7 @@ Seeds are bought with Coins at a **Seed Shop** (counter near farm, tagged `SeedS
 ## 7. Visuals (client-driven)
 
 - Crop model stage chosen from `progress` computed from timestamps, updated by the client every few seconds or on proximity.
-- The server keeps only data; crop visuals can be spawned client-side for the owner (and for others on the same server, optional).
+- The server keeps profile data; crop visuals are spawned client-side from the local player's slot-and-plot state.
 - Tilled soil is a texture/material swap on the tagged tile.
 
 ## 8. Acceptance summary
@@ -69,7 +69,7 @@ Seeds are bought with Coins at a **Seed Shop** (counter near farm, tagged `SeedS
 - All 24 starting cells are grass; a Plot Hoe is granted in the player's tools.
 - Preparation timestamps persist across rejoins and unlock planting after five minutes.
 - Offline growth works.
-- No other player can affect your plots.
+- Farm progress is saved per player and per slot/plot; profiles are never combined.
 - All numbers come from config.
 - Works on touch devices.
 

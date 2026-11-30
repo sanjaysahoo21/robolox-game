@@ -5,7 +5,7 @@ Read this file at the start of EVERY session. Then read `docs/PROGRESS.md` and t
 ## 1. Project in short
 
 **Kingdom** (working title): Roblox game in **Luau**.
-- **Countryside Island:** private farm plots, borewell, hillside mining, fishing yard, Trading Post.
+- **Countryside Island:** per-player farm progress across the farm slots, borewells, hillside mining, fishing yard, Trading Post.
 - **Player Island:** each player restores a castle ruin and builds a town from a modular kit.
 - **World Map:** castles, leagues, Top 10, visit towns.
 - **Town Island** (jobs, NPC customers): designed, built LATER. Do not build it unless the task says so.
@@ -20,7 +20,7 @@ Roblox Studio + built-in Studio MCP (inspect the game, run Luau, playtest) · **
 ## 3. Golden rules (never break)
 
 1. **Server is authoritative.** Coins, Diamonds, inventory, crops, fish, ore, ownership, placement and rewards change only on the server. Clients request and display.
-2. **Never trust the client.** Every remote validates: player and data loaded, argument types and ranges, ownership, distance/range, cooldown or rate limit, and that the action is currently allowed by the state machine.
+2. **Never trust the client.** Every remote validates: player and data loaded, argument types and ranges, relevant ownership or profile scope, distance/range, cooldown or rate limit, and that the action is currently allowed by the state machine.
 3. **Timestamps, not timers**, for crops, regrowth, spawns and refills. Use `os.time()` (UTC seconds). Progress continues offline.
 4. **No invented APIs.** If unsure of a Roblox or ProfileStore API, read the docs or module header. Do not guess names.
 5. **No free Toolbox scripts.** Remove scripts from any imported model.
